@@ -34,6 +34,7 @@ interface SiteConfig {
         inactivity_reminder: boolean;
         inactivity_reminder_days: number;
     };
+    site: { cookie_banner: boolean; measurement_id: string };
 }
 
 function DaysField({
@@ -295,6 +296,37 @@ export default function SiteSettings({ config }: { config: SiteConfig }) {
                                         defaultValue={config.accounts.inactivity_reminder_days}
                                     />
                                 </div>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Analytics and cookies</CardTitle>
+                                <CardDescription>
+                                    The tag runs on public pages only, never in a workspace, and only after a visitor
+                                    allows it.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid gap-4">
+                                <Field
+                                    label="Google Analytics 4 measurement ID"
+                                    htmlFor="measurement_id"
+                                    error={errors.measurement_id}
+                                    hint="Leave empty to switch analytics off. With an ID set, the cookie banner asks before anything optional loads."
+                                >
+                                    <Input
+                                        id="measurement_id"
+                                        name="measurement_id"
+                                        placeholder="G-XXXXXXXXXX"
+                                        defaultValue={config.site.measurement_id}
+                                    />
+                                </Field>
+                                <Switch
+                                    name="cookie_banner"
+                                    label="Show the cookie banner"
+                                    defaultChecked={config.site.cookie_banner}
+                                    disabled={readOnly}
+                                />
                             </CardContent>
                         </Card>
 

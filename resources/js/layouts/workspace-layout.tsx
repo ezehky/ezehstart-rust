@@ -3,6 +3,9 @@ import {
     Activity,
     Archive,
     Eye,
+    FileText,
+    HelpCircle,
+    MapPin,
     ChevronsUpDown,
     KeyRound,
     LayoutGrid,
@@ -45,6 +48,9 @@ const adminNavigation: NavItem[] = [
     { title: 'Roles', href: '/app-splash/roles', icon: ShieldCheck, gate: 'users.roles' },
     { title: 'Activity log', href: '/app-splash/activity', icon: Activity, gate: 'users.activity' },
     { title: 'Deleted accounts', href: '/app-splash/deleted-accounts', icon: Archive, gate: 'users.deleted' },
+    { title: 'Policies', href: '/app-splash/policies', icon: FileText, gate: 'static.policies' },
+    { title: 'FAQs', href: '/app-splash/faqs', icon: HelpCircle, gate: 'static.faqs' },
+    { title: 'Contact locations', href: '/app-splash/contact-locations', icon: MapPin, gate: 'config.site' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
 ];
 
@@ -67,7 +73,7 @@ export function useWorkspacePrefix() {
 }
 
 export default function WorkspaceLayout({ title, children }: { title: string; children: ReactNode }) {
-    const { auth, name, impersonating, accountDeletion } = usePage<SharedProps>().props;
+    const { auth, name, impersonating, accountDeletion, outstandingPolicies } = usePage<SharedProps>().props;
     const { url } = usePage();
     const [open, setOpen] = useState(false);
     const prefix = useWorkspacePrefix();
@@ -180,9 +186,57 @@ export default function WorkspaceLayout({ title, children }: { title: string; ch
                             </Link>
                         </div>
                     )}
+                    {outstandingPolicies.length > 0 && <OutstandingPolicies policies={outstandingPolicies} />}
                     {children}
                 </main>
             </div>
+        </div>
+    );
+}
+
+/** Shown after a new version is published, until the member accepts what is now in force. */
+function OutstandingPolicies({ policies }: { policies: SharedProps['outstandingPolicies'] }) {
+    const [processing, setProcessing] = useState(false);
+
+    return (
+        <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-muted/50 px-4 py-3 text-sm"
+        >
+            <span>
+                We've updated our{' '}
+                {policies.map((policy, index) => (
+                    <span key={policy.href}>
+                        <a
+                            href={policy.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium underline underline-offset-4"
+                        >
+                            {policy.title}
+                        </a>
+                        {index < policies.length - 2 ? ', ' : index === policies.length - 2 ? ' and ' : ''}
+                    </span>
+                ))}
+                . Please read and accept {policies.length === 1 ? 'it' : 'them'} to carry on.
+            </span>
+            <Button
+                size="sm"
+                disabled={processing}
+                onClick={() =>
+                    router.post(
+                        '/app/consents',
+                        {},
+                        {
+                            preserveScroll: true,
+                            onStart: () => setProcessing(true),
+                            onFinish: () => setProcessing(false),
+                        },
+                    )
+                }
+            >
+                I accept
+            </Button>
         </div>
     );
 }

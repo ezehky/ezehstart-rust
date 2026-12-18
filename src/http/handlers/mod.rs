@@ -4,4 +4,4 @@ pub mod auth;
 pub mod dashboard;
 pub mod impersonation;
 pub mod member;
-pub mod welcome;
+pub mod site;

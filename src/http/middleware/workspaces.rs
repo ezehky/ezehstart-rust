@@ -64,7 +64,8 @@ pub async fn workspace(
         .await?;
     }
 
-    Ok(next.run(request).await)
+    // A header rather than a Disallow line: robots.txt is public, and would name the workspace...
+    Ok(next.run(request).await.with_header("x-robots-tag", "noindex, nofollow"))
 }
 
 /// Refuse an admin screen to an account whose gates don't reach the level it needs.

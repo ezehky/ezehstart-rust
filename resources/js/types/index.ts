@@ -46,6 +46,10 @@ export interface SharedProps {
     status: string | null;
     impersonating: { minutesRemaining: number } | null;
     accountDeletion: boolean;
+    outstandingPolicies: { title: string; href: string; version: string }[];
+    legalPages: { label: string; href: string }[];
+    analytics: string | null;
+    cookieBanner: { consent: boolean } | null;
     [key: string]: unknown;
 }
 
@@ -74,4 +78,40 @@ export function covers(held: GateAccess | undefined, required: GateAccess): bool
     }
 
     return ladder.indexOf(held) >= ladder.indexOf(required);
+}
+
+export type PolicyType = 'terms' | 'privacy' | 'cookies';
+
+export type PolicyStatus = 'draft' | 'published' | 'archived';
+
+export interface Policy {
+    id: number;
+    policy_type: PolicyType;
+    version: string;
+    title: string;
+    intro: string | null;
+    content: string;
+    requires_consent: boolean;
+    status: PolicyStatus;
+    effective_at: string | null;
+    created_at: string;
+    updated_at: string;
+    consents_count?: number;
+}
+
+export interface Faq {
+    id: number;
+    faq_type: string;
+    question: string;
+    answer: string;
+    flow_order: number;
+    is_active: boolean;
+}
+
+export interface ContactLocation {
+    label: string;
+    address: string;
+    phones: string[];
+    emails: string[];
+    map: string;
 }

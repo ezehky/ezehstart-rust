@@ -69,3 +69,15 @@ pub struct InactivityReminder {
     pub days_away: i64,
     pub url: String,
 }
+
+/// A service notice, not marketing: it links to the version now in force.
+#[derive(Mailable)]
+#[mail(subject = "We have updated our {title}")]
+pub struct PolicyUpdated {
+    pub app_name: String,
+    pub name: String,
+    pub title: String,
+    pub intro: Option<String>,
+    pub date: String,
+    pub url: String,
+}

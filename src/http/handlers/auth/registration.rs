@@ -1,12 +1,15 @@
 use laravel::auth::Auth;
 use laravel::auth::events::Registered;
+use laravel::db;
 use laravel::hash::Password;
-use laravel::inertia::{self, Page};
+use laravel::inertia::{self, Page, props};
 use laravel::mail;
 use laravel::model::create;
 use laravel::prelude::*;
 
-use crate::actions::OneTimeCode;
+use serde_json::json;
+
+use crate::actions::{OneTimeCode, policies};
 use crate::http::handlers::{auth::email_verification, dashboard};
 use crate::mail::Welcome;
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, User};
@@ -21,22 +24,41 @@ pub struct Register {
     email: String,
     #[validate(required, password, confirmed)]
     password: Password,
+    #[serde(default)]
+    #[validate(accepted.message("Please accept our policies to create an account."))]
+    agreed_to_terms: bool,
 }
 
 pub async fn create() -> laravel::Result<Page> {
     ensure_open().await?;
 
-    Ok(inertia::render("auth/Register", ()))
+    let policies: Vec<_> = policies::requiring_consent()
+        .await?
+        .into_iter()
+        .map(|policy| json!({ "title": policy.title, "href": policy.url() }))
+        .collect();
+
+    Ok(inertia::render("auth/Register", props! { policies }))
 }
 
 pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redirect> {
     let config = ensure_open().await?;
     let form = request.validate::<Register>().await?;
 
-    let user = create!(User {
-        name: &form.name,
-        email: &form.email,
-        password: &form.password,
+    // Read before the transaction, against the same rows the checkbox was rendered from...
+    let consented = policies::requiring_consent().await?;
+
+    let user = db::transaction(async |_| {
+        let user = create!(User {
+            name: &form.name,
+            email: &form.email,
+            password: &form.password,
+        })
+        .await?;
+
+        policies::accept(&user, &consented, &request).await?;
+
+        Ok(user)
     })
     .await?;
 

@@ -25,6 +25,7 @@ pub struct SiteConfig {
     pub security: Security,
     pub email: EmailSettings,
     pub accounts: Accounts,
+    pub site: Site,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -74,6 +75,151 @@ pub struct Accounts {
     pub anonymize_after_deletion: bool,
     pub inactivity_reminder: bool,
     pub inactivity_reminder_days: u32,
+}
+
+/// The public site: analytics, and the cookie banner in front of it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Site {
+    pub cookie_banner: bool,
+    /// A Google Analytics 4 measurement ID. Set, the banner becomes a choice and the tag waits on it...
+    pub measurement_id: String,
+    /// Offices, branches, desks. None (never saved) shows placeholders; an empty list shows no section...
+    pub contact_locations: Option<Vec<ContactLocation>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ContactLocation {
+    pub label: String,
+    pub address: String,
+    pub phones: Vec<String>,
+    pub emails: Vec<String>,
+    /// A Google Maps or OpenStreetMap embed address, or a pasted iframe holding one.
+    pub map: String,
+}
+
+impl ContactLocation {
+    fn placeholder(label: &str, address: &str, phones: &[&str], emails: &[&str], map: &str) -> Self {
+        Self {
+            label: label.to_owned(),
+            address: address.to_owned(),
+            phones: phones.iter().map(|phone| (*phone).to_owned()).collect(),
+            emails: emails.iter().map(|email| (*email).to_owned()).collect(),
+            map: map.to_owned(),
+        }
+    }
+
+    /// What a fresh install shows, so the section's shape is visible before it's filled in.
+    pub fn placeholders() -> Vec<ContactLocation> {
+        vec![
+            Self::placeholder(
+                "Head office",
+                "12 Allen Avenue\nIkeja, Lagos",
+                &["+2348000000001", "+2348000000002"],
+                &["hello@example.com", "sales@example.com"],
+                "https://maps.google.com/maps?q=Allen+Avenue%2C+Ikeja%2C+Lagos&output=embed",
+            ),
+            Self::placeholder(
+                "Abuja branch",
+                "3 Aminu Kano Crescent\nWuse II, Abuja",
+                &["+2349000000003"],
+                &["abuja@example.com"],
+                "https://maps.google.com/maps?q=Aminu+Kano+Crescent%2C+Wuse+II%2C+Abuja&output=embed",
+            ),
+            Self::placeholder("Support desk", "", &["+2347000000004"], &["support@example.com"], ""),
+        ]
+    }
+
+    /// Ready to render: blanks dropped and the map asked again, so a hand-edited document can't put
+    /// anything on the page the form would have refused.
+    pub fn cleaned(&self) -> ContactLocation {
+        let filled = |values: &[String]| {
+            values
+                .iter()
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty())
+                .collect()
+        };
+
+        ContactLocation {
+            label: self.label.trim().to_owned(),
+            address: self.address.trim().to_owned(),
+            phones: filled(&self.phones),
+            emails: filled(&self.emails),
+            map: map_embed_url(&self.map).unwrap_or_default(),
+        }
+    }
+}
+
+/// An embed address from Google Maps or OpenStreetMap over https, or None. A pasted iframe keeps
+/// only its src; anything else is refused, because a frame on our page is our responsibility.
+pub fn map_embed_url(value: &str) -> Option<String> {
+    let mut value = value.trim().to_owned();
+
+    if let Some(start) = value.to_ascii_lowercase().find("src=") {
+        let rest = &value[start + 4..];
+        let quote = rest.chars().next().filter(|c| *c == '"' || *c == '\'')?;
+        let end = rest[1..].find(quote)?;
+        value = rest[1..=end].to_owned();
+    }
+
+    let value = value.replace("&amp;", "&");
+    let rest = value.strip_prefix("https://")?;
+    let (host, path_and_query) = rest.split_once('/').map_or((rest, ""), |(host, path)| (host, path));
+    let host = host.to_ascii_lowercase();
+    let (path, query) = path_and_query.split_once('?').unwrap_or((path_and_query, ""));
+    let path = format!("/{path}");
+
+    if value
+        .chars()
+        .any(|c| c.is_whitespace() || c == '"' || c == '<' || c == '>')
+    {
+        return None;
+    }
+
+    let google = matches!(host.as_str(), "www.google.com" | "google.com" | "maps.google.com")
+        && (path.starts_with("/maps/embed")
+            || (path.starts_with("/maps") && query.split('&').any(|pair| pair == "output=embed")));
+    let open_street_map =
+        matches!(host.as_str(), "www.openstreetmap.org" | "openstreetmap.org") && path == "/export/embed.html";
+
+    (google || open_street_map).then_some(value)
+}
+
+impl Default for Site {
+    fn default() -> Self {
+        Self {
+            cookie_banner: true,
+            measurement_id: String::new(),
+            contact_locations: None,
+        }
+    }
+}
+
+impl Site {
+    /// The ID only when it has the shape GA4 gives one, so a typo never loads a stranger's script.
+    pub fn measurement_id(&self) -> Option<String> {
+        let id = self.measurement_id.trim().to_ascii_uppercase();
+        let digits = id.strip_prefix("G-")?;
+
+        (matches!(digits.len(), 4..=20) && digits.chars().all(|c| c.is_ascii_alphanumeric())).then_some(id)
+    }
+
+    pub fn contact_locations(&self) -> Vec<ContactLocation> {
+        self.contact_locations
+            .clone()
+            .unwrap_or_else(ContactLocation::placeholders)
+            .iter()
+            .map(ContactLocation::cleaned)
+            .filter(|location| !location.label.is_empty())
+            .collect()
+    }
+
+    /// Asking needs something to ask about: without analytics the site sets only the cookies it needs.
+    pub fn asks_for_consent(&self) -> bool {
+        self.cookie_banner && self.measurement_id().is_some()
+    }
 }
 
 impl Default for General {
@@ -192,5 +338,25 @@ impl SiteConfig {
         cache::forget(CACHE_KEY).await?;
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::map_embed_url;
+
+    #[test]
+    fn only_known_map_embeds_are_kept() {
+        let google = "https://www.google.com/maps/embed?pb=abc";
+
+        assert_eq!(map_embed_url(google).as_deref(), Some(google));
+        assert_eq!(
+            map_embed_url(&format!(r#"<iframe src="{google}" width="600"></iframe>"#)).as_deref(),
+            Some(google)
+        );
+        assert!(map_embed_url("https://www.openstreetmap.org/export/embed.html?bbox=1").is_some());
+        assert!(map_embed_url("http://www.google.com/maps/embed?pb=abc").is_none());
+        assert!(map_embed_url("https://evil.example/maps/embed").is_none());
+        assert!(map_embed_url("https://maps.google.com/maps?q=x").is_none());
     }
 }

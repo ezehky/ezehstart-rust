@@ -48,6 +48,8 @@ pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("users.roles", "Roles"),
     ("users.activity", "Activity log"),
     ("users.deleted", "Deleted accounts"),
+    ("static.policies", "Policies"),
+    ("static.faqs", "FAQs"),
 ];
 
 pub fn full_gates() -> GateMap {

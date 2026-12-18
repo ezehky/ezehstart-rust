@@ -2,12 +2,22 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
-use crate::http::handlers::{account, admin, auth, dashboard, impersonation, member, welcome};
+use crate::http::handlers::{account, admin, auth, dashboard, impersonation, member, site};
 use crate::http::middleware::{gate, not_impersonating, workspace};
-use crate::models::{GateAccess, UserType};
+use crate::models::{GateAccess, PolicyType, UserType};
 
 pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
+    route.get("/", site::home::show);
+    route.get("/robots.txt", site::robots::show);
+    route.get("/sitemap.xml", site::sitemap::show);
+
+    // One page per policy type, at its own slug...
+    for policy_type in PolicyType::ALL {
+        route.get(
+            &policy_type.path(),
+            async move |version: Query<site::legal::Version>| site::legal::show(policy_type, version).await,
+        );
+    }
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::session::create);
@@ -44,6 +54,7 @@ pub fn routes(route: &mut Router) {
             account_routes(route);
 
             route.middleware(not_impersonating).group(|route| {
+                route.post("/consents", account::consents::store);
                 route.get("/delete-account", account::deletion::edit);
                 route.post("/delete-account", account::deletion::store);
                 route.delete("/delete-account", account::deletion::destroy);
@@ -151,6 +162,48 @@ fn admin_routes(route: &mut Router) {
     route
         .delete("/deleted-accounts/{user}", admin::deleted_accounts::destroy)
         .middleware(gate("users.deleted", Full));
+
+    route
+        .get("/policies", admin::policies::index)
+        .middleware(gate("static.policies", View));
+    route
+        .get("/policies/create", admin::policies::create)
+        .middleware(gate("static.policies", Create));
+    route
+        .post("/policies", admin::policies::store)
+        .middleware(gate("static.policies", Create));
+    route
+        .get("/policies/{policy}/edit", admin::policies::edit)
+        .middleware(gate("static.policies", Modify));
+    route
+        .put("/policies/{policy}", admin::policies::update)
+        .middleware(gate("static.policies", Modify));
+    route
+        .post("/policies/{policy}/publication", admin::policy_publications::store)
+        .middleware(gate("static.policies", Modify));
+
+    route
+        .get("/faqs", admin::faqs::index)
+        .middleware(gate("static.faqs", View));
+    route
+        .post("/faqs", admin::faqs::store)
+        .middleware(gate("static.faqs", Create));
+    route
+        .put("/faqs/order", admin::faq_order::update)
+        .middleware(gate("static.faqs", Modify));
+    route
+        .put("/faqs/{faq}", admin::faqs::update)
+        .middleware(gate("static.faqs", Modify));
+    route
+        .delete("/faqs/{faq}", admin::faqs::destroy)
+        .middleware(gate("static.faqs", Full));
+
+    route
+        .get("/contact-locations", admin::contact_locations::edit)
+        .middleware(gate("config.site", View));
+    route
+        .put("/contact-locations", admin::contact_locations::update)
+        .middleware(gate("config.site", Modify));
 
     route
         .get("/settings", admin::site_settings::edit)

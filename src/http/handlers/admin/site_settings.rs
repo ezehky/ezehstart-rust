@@ -1,7 +1,9 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::models::{Accounts, ActivityAction, ActivityLog, EmailSettings, General, Security, SiteConfig, User};
+use laravel::validation::invalid;
+
+use crate::models::{Accounts, ActivityAction, ActivityLog, EmailSettings, General, Security, Site, SiteConfig, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -47,6 +49,10 @@ pub struct SiteSettingsForm {
     inactivity_reminder: bool,
     #[validate(required, between(1, 365))]
     inactivity_reminder_days: u32,
+    #[serde(default)]
+    cookie_banner: bool,
+    #[validate(max_length(24))]
+    measurement_id: Option<String>,
 }
 
 pub async fn edit() -> laravel::Result<Page> {
@@ -58,6 +64,21 @@ pub async fn edit() -> laravel::Result<Page> {
 pub async fn update(Authenticated(admin): Authenticated<User>, request: Request) -> laravel::Result<Redirect> {
     let form = request.validate::<SiteSettingsForm>().await?;
     let original = SiteConfig::load().await?;
+
+    let site = Site {
+        cookie_banner: form.cookie_banner,
+        measurement_id: form
+            .measurement_id
+            .clone()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_uppercase(),
+        contact_locations: original.site.contact_locations.clone(),
+    };
+
+    if !site.measurement_id.is_empty() && site.measurement_id().is_none() {
+        invalid!(measurement_id => "A Google Analytics 4 measurement ID looks like G-XXXXXXXXXX.");
+    }
 
     let config = SiteConfig {
         general: General {
@@ -89,6 +110,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             inactivity_reminder: form.inactivity_reminder,
             inactivity_reminder_days: form.inactivity_reminder_days,
         },
+        site,
     };
 
     config.save().await?;

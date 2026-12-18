@@ -2,8 +2,8 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::actions::impersonation;
-use crate::models::{SiteConfig, User};
+use crate::actions::{impersonation, policies};
+use crate::models::{PolicyType, SiteConfig, User};
 
 pub struct HandleInertiaRequests;
 
@@ -27,12 +27,37 @@ impl inertia::Middleware for HandleInertiaRequests {
             _ => None,
         };
 
+        // A member owes consent again after a new version is published; impersonation never accepts for them...
+        let outstanding_policies: Vec<_> = match &user {
+            Some(user) if !user.is_admin() && impersonating.is_none() => policies::outstanding_for(user)
+                .await?
+                .into_iter()
+                .map(|policy| json!({ "title": policy.title, "href": policy.url(), "version": policy.version }))
+                .collect(),
+            _ => Vec::new(),
+        };
+
+        // The tag never runs in a workspace (only the public layouts mount it) or during an impersonation...
+        let analytics = match &impersonating {
+            None => config.site.measurement_id(),
+            Some(_) => None,
+        };
+        let cookie_banner = config
+            .site
+            .cookie_banner
+            .then(|| json!({ "consent": config.site.asks_for_consent() }));
+
         Ok(props! {
             name => config.general.name,
             auth => json!({ "user": user, "gates": gates }),
             status => session.and_then(|session| session.get::<String>("status")),
             impersonating,
             accountDeletion => config.accounts.deletion,
+            outstandingPolicies => outstanding_policies,
+            analytics,
+            cookieBanner => cookie_banner,
+            legalPages => PolicyType::ALL
+                .map(|policy_type| json!({ "label": policy_type.default_title(), "href": policy_type.path() })),
         })
     }
 

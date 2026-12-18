@@ -10,6 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
+ammonia = "4"
 # laravel-rust = { version = "0.4", features = ["database-postgres", "redis", "sqs"] }
 laravel-rust = { version = "0.4", features = ["database-sqlite", "redis", "sqs"] }
 mimalloc = "0.1"

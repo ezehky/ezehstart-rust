@@ -99,6 +99,7 @@ async fn registering_signs_in_and_emails_a_verification_code(app: Application) -
             ("email", "Jane@Example.com"),
             ("password", "secret123"),
             ("password_confirmation", "secret123"),
+            ("agreed_to_terms", "1"),
         ])
         .await
         .assert_redirect_to("/email/verify")

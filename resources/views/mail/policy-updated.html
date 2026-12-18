@@ -1,0 +1,12 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Hi {{ name }},</h1>
+    <p>We have published a new version of our {{ title }}. It is in force from <strong>{{ date }}</strong>.</p>
+    {% if intro %}<p>{{ intro }}</p>{% endif %}
+
+    {{ mail.button("Read the " ~ title, url) }}
+
+    <p>You're receiving this because you have an account at {{ app_name }}. It's a notice about our service, not marketing, and earlier versions stay readable on the same page.</p>
+{% endblock %}

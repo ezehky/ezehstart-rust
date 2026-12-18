@@ -2,10 +2,12 @@ import { Form, Link } from '@inertiajs/react';
 
 import { Field } from '@/components/field';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 
-export default function Register() {
+export default function Register({ policies }: { policies: { title: string; href: string }[] }) {
     return (
         <AuthLayout title="Create an account" description="It takes less than a minute.">
             <Form
@@ -47,6 +49,18 @@ export default function Register() {
                             />
                         </Field>
 
+                        <div className="grid gap-1.5">
+                            <Label className="items-start font-normal leading-snug">
+                                <Checkbox name="agreed_to_terms" value="1" className="mt-0.5" />
+                                <span>
+                                    <ConsentLabel policies={policies} />
+                                </span>
+                            </Label>
+                            {errors.agreed_to_terms && (
+                                <p className="text-sm text-destructive">{errors.agreed_to_terms}</p>
+                            )}
+                        </div>
+
                         <Button type="submit" disabled={processing} className="w-full">
                             Create account
                         </Button>
@@ -61,5 +75,32 @@ export default function Register() {
                 )}
             </Form>
         </AuthLayout>
+    );
+}
+
+/** Every policy is one click away from its checkbox: agreeing to terms you can't reach isn't consent. */
+function ConsentLabel({ policies }: { policies: { title: string; href: string }[] }) {
+    if (policies.length === 0) {
+        return <>I agree to the terms of service and privacy policy.</>;
+    }
+
+    return (
+        <>
+            I agree to the{' '}
+            {policies.map((policy, index) => (
+                <span key={policy.href}>
+                    <a
+                        href={policy.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline"
+                    >
+                        {policy.title}
+                    </a>
+                    {index < policies.length - 2 ? ', ' : index === policies.length - 2 ? ' and ' : ''}
+                </span>
+            ))}
+            .
+        </>
     );
 }

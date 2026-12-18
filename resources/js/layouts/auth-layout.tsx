@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
+import { Analytics, CookieBanner } from '@/components/cookie-consent';
 import { StatusBanner } from '@/components/status-banner';
 import type { SharedProps } from '@/types';
 
@@ -37,6 +38,9 @@ export default function AuthLayout({
                     {children}
                 </div>
             </div>
+
+            <Analytics />
+            <CookieBanner />
         </div>
     );
 }

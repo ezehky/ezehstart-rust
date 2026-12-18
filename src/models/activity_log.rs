@@ -34,6 +34,12 @@ pub enum ActivityAction {
     TwoFactorRecoveryUsed,
     TwoFactorRecoveryRegenerate,
     Export,
+    PolicyCreate,
+    PolicyUpdate,
+    PolicyPublish,
+    FaqCreate,
+    FaqUpdate,
+    FaqDelete,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.

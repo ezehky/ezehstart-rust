@@ -8,7 +8,8 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    ActivityLog, GateAccess, GateMap, PasswordHistory, Role, UserDeletionReminder, UserProfile, UserTwoFactor,
+    ActivityLog, GateAccess, GateMap, PasswordHistory, Role, UserConsent, UserDeletionReminder, UserProfile,
+    UserTwoFactor,
 };
 
 /// Which workspace an account signs in to. Fixed in code because a workspace is: a new one
@@ -114,6 +115,8 @@ pub struct User {
     pub deletion_reminders: HasMany<UserDeletionReminder>,
     #[has_many]
     pub activity_logs: HasMany<ActivityLog>,
+    #[has_many]
+    pub consents: HasMany<UserConsent>,
 }
 
 impl User {
