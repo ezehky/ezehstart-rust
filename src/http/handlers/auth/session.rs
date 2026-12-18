@@ -5,7 +5,8 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::invalid;
 
-use crate::actions::impersonation;
+use crate::actions::{impersonation, two_factor};
+use crate::http::handlers::auth::two_factor_challenge;
 use crate::http::handlers::dashboard;
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, User};
 
@@ -31,7 +32,7 @@ pub async fn create() -> laravel::Result<Page> {
     ))
 }
 
-pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redirect> {
+pub async fn store(auth: Auth<User>, session: Session, request: Request) -> laravel::Result<Redirect> {
     let form = request.validate::<Login>().await?;
     let security = SiteConfig::load().await?.security;
 
@@ -54,6 +55,16 @@ pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redire
 
     if let Some(message) = user.status.blocked_message() {
         invalid!(email => message);
+    }
+
+    // The first factor passed, but nothing is signed in until the second does...
+    if let Some(second_factor) = two_factor::enabled_for(&user).await?
+        && !two_factor::remembers_device(&second_factor, &request).await
+    {
+        rate_limit::clear(&key).await?;
+        two_factor_challenge::begin(&session, &user, form.remember);
+
+        return Ok(redirect!(two_factor_challenge::create));
     }
 
     auth.login(&user).remember(form.remember).await?;

@@ -48,6 +48,7 @@ This kit ports the PHP Ezeh Start starter kit. These rules carry its conventions
 - **Deletion is a window, not an event.** Member deletion goes through `actions::account_deletion` (schedule, cancel, finalize). An anonymized account keeps its row with `deleted_at` set, so every listing filters `User::is_live()`; only the deleted-accounts screen shows the rest.
 - **Impersonation goes through `actions::impersonation`.** Members only, the real identity kept in the session, both ends logged, one hour at most. A route that changes the account sits behind `not_impersonating`.
 - **Sweeps read their switches on every run** (`src/console/accounts.rs`) and claim each account with a conditional update or a unique insert, so overlapping runs never mail twice. Each takes `--dry-run`.
+- **Two-factor goes through `actions::two_factor`.** Sign-in parks the account in the session and signs nothing in until the second factor passes. Each time step is accepted once, recovery codes are encrypted and shown only in the flash that creates them, and a remembered device keeps only a hash of its token.
 - **UI is shadcn/ui** copied into `resources/js/components/ui`. Pages use `WorkspaceLayout` or `AuthLayout`.
 
 ## Skills

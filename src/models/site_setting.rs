@@ -45,6 +45,8 @@ pub struct Security {
     pub login_decay_seconds: u32,
     /// How many earlier passwords an account may not reuse. Zero switches the check off...
     pub password_history: u32,
+    /// Offer TOTP two-factor sign-in. Off closes the routes, and stops asking for codes...
+    pub two_factor: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -93,6 +95,7 @@ impl Default for Security {
             login_max_attempts: 5,
             login_decay_seconds: 60,
             password_history: 3,
+            two_factor: false,
         }
     }
 }

@@ -1,10 +1,12 @@
 use laravel::auth::Auth;
 use laravel::hash::Password;
-use laravel::inertia::{self, Page};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::actions::passwords;
-use crate::models::{ActivityAction, ActivityLog, User};
+use serde_json::json;
+
+use crate::actions::{passwords, two_factor};
+use crate::models::{ActivityAction, ActivityLog, SiteConfig, User, UserTwoFactor};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -15,8 +17,30 @@ pub struct UpdatePassword {
     password: Password,
 }
 
-pub async fn edit() -> Page {
-    inertia::render("account/Security", ())
+/// The password form and, where the site offers it, the two-factor section. A pending
+/// enrolment carries its QR code and secret; recovery codes appear only in the flash that
+/// follows confirming or regenerating them.
+pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Page> {
+    let config = SiteConfig::load().await?;
+    let current = user.two_factor().first().await?;
+
+    let pending = match &current {
+        Some(enrolment) if !enrolment.is_confirmed() => Some(json!({
+            "qr": two_factor::qr_svg(&user, enrolment, &config.general.name)?,
+            "secret": enrolment.secret.as_deref(),
+        })),
+        _ => None,
+    };
+
+    let two_factor = json!({
+        "available": config.security.two_factor,
+        "enabled": current.as_ref().is_some_and(UserTwoFactor::is_confirmed),
+        "pending": pending,
+        "recoveryCodesLeft": current.as_ref().map_or(0, UserTwoFactor::recovery_codes_left),
+        "recoveryCodes": session.get::<Vec<String>>("recoveryCodes"),
+    });
+
+    Ok(inertia::render("account/Security", props! { twoFactor => two_factor }))
 }
 
 /// Changing the password also signs every other session out, including any an attacker holds.

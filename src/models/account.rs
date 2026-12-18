@@ -1,3 +1,4 @@
+use laravel::crypt::Encrypted;
 use laravel::hash::PasswordHash;
 use laravel::model::{BelongsTo, model};
 use laravel::prelude::*;
@@ -65,4 +66,37 @@ pub struct UserDeletionReminder {
     pub reminder: DeletionReminder,
     #[default]
     pub sent_at: Timestamp,
+}
+
+/// An account's second factor. Live only once `confirmed_at` is set: enrolment writes the
+/// secret first, and the first code that verifies confirms it.
+#[model]
+pub struct UserTwoFactor {
+    pub id: u64,
+    pub user_id: u64,
+    #[serde(skip)]
+    pub secret: Option<Encrypted<String>>,
+    #[serde(skip)]
+    pub recovery_codes: Option<Encrypted<Vec<String>>>,
+    #[serde(skip)]
+    pub remember_token: Option<String>,
+    pub remember_expires_at: Option<Timestamp>,
+    #[default]
+    pub recovery_generated_count: u32,
+    #[serde(skip)]
+    pub last_used_step: Option<u64>,
+    pub confirmed_at: Option<Timestamp>,
+    pub last_used_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+impl UserTwoFactor {
+    pub fn is_confirmed(&self) -> bool {
+        self.confirmed_at.is_some()
+    }
+
+    pub fn recovery_codes_left(&self) -> usize {
+        self.recovery_codes.as_ref().map_or(0, |codes| codes.len())
+    }
 }

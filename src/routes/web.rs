@@ -18,6 +18,8 @@ pub fn routes(route: &mut Router) {
         route.post("/forgot-password", auth::password_reset::store);
         route.get("/reset-password", auth::password_reset::edit);
         route.post("/reset-password", auth::password_reset::update);
+        route.get("/two-factor-challenge", auth::two_factor_challenge::create);
+        route.post("/two-factor-challenge", auth::two_factor_challenge::store);
     });
 
     // Outside every group: the link has to work straight from the email, signed in or not...
@@ -65,6 +67,10 @@ fn account_routes(route: &mut Router) {
         route.get("/security", account::password::edit);
         route.put("/security/password", account::password::update);
         route.delete("/security/other-sessions", account::other_sessions::destroy);
+        route.post("/security/two-factor", account::two_factor::store);
+        route.put("/security/two-factor", account::two_factor::update);
+        route.delete("/security/two-factor", account::two_factor::destroy);
+        route.post("/security/recovery-codes", account::recovery_codes::store);
     });
 }
 

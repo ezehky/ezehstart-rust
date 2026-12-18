@@ -26,6 +26,8 @@ pub struct SiteSettingsForm {
     #[validate(required, between(0, 24))]
     password_history: u32,
     #[serde(default)]
+    two_factor: bool,
+    #[serde(default)]
     verification: bool,
     #[serde(default)]
     verification_strict: bool,
@@ -70,6 +72,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             login_max_attempts: form.login_max_attempts,
             login_decay_seconds: form.login_decay_seconds,
             password_history: form.password_history,
+            two_factor: form.two_factor,
         },
         email: EmailSettings {
             verification: form.verification,

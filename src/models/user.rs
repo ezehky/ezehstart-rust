@@ -7,7 +7,9 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{ActivityLog, GateAccess, GateMap, PasswordHistory, Role, UserDeletionReminder, UserProfile};
+use crate::models::{
+    ActivityLog, GateAccess, GateMap, PasswordHistory, Role, UserDeletionReminder, UserProfile, UserTwoFactor,
+};
 
 /// Which workspace an account signs in to. Fixed in code because a workspace is: a new one
 /// needs its own middleware and route group, which no form can conjure.
@@ -94,6 +96,8 @@ pub struct User {
     pub roles: BelongsToMany<Role>,
     #[has_one]
     pub profile: HasOne<UserProfile>,
+    #[has_one]
+    pub two_factor: HasOne<UserTwoFactor>,
     #[has_many]
     pub password_histories: HasMany<PasswordHistory>,
     #[has_many]

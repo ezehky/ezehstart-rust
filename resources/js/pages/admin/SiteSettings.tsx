@@ -18,6 +18,7 @@ interface SiteConfig {
         login_max_attempts: number;
         login_decay_seconds: number;
         password_history: number;
+        two_factor: boolean;
     };
     email: {
         verification: boolean;
@@ -144,6 +145,12 @@ export default function SiteSettings({ config }: { config: SiteConfig }) {
                                     name="registration"
                                     label="Allow new accounts to register"
                                     defaultChecked={config.security.registration}
+                                    disabled={readOnly}
+                                />
+                                <Switch
+                                    name="two_factor"
+                                    label="Offer two-factor authentication with an authenticator app"
+                                    defaultChecked={config.security.two_factor}
                                     disabled={readOnly}
                                 />
                                 <div className="grid gap-5 sm:grid-cols-3">

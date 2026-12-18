@@ -29,6 +29,10 @@ pub enum ActivityAction {
     AccountPurge,
     ImpersonationStart,
     ImpersonationStop,
+    TwoFactorEnable,
+    TwoFactorDisable,
+    TwoFactorRecoveryUsed,
+    TwoFactorRecoveryRegenerate,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.
