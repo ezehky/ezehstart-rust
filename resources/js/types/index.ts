@@ -1,0 +1,63 @@
+export type GateAccess = 'none' | 'view' | 'modify' | 'create' | 'full';
+
+export type GateMap = Record<string, GateAccess>;
+
+export interface User {
+    id: number;
+    name: string;
+    email: string;
+    email_verified_at: string | null;
+    phone_number: string | null;
+    avatar: string | null;
+    user_type: 'user' | 'admin';
+    status: 'active' | 'suspended';
+    timezone: string | null;
+    last_seen_at: string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Role {
+    id: number;
+    name: string;
+    slug: string;
+    description: string | null;
+    gates: GateMap | null;
+    is_active: boolean;
+    is_protected: boolean;
+    users_count?: number;
+}
+
+export interface SharedProps {
+    name: string;
+    auth: { user: User | null; gates: GateMap };
+    status: string | null;
+    [key: string]: unknown;
+}
+
+export interface PaginationLink {
+    url: string | null;
+    label: string;
+    active: boolean;
+}
+
+export interface Paginated<T> {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    links: PaginationLink[];
+}
+
+const ladder: GateAccess[] = ['none', 'view', 'modify', 'create', 'full'];
+
+/** Mirrors GateAccess::covers: a courtesy for hiding controls; the server checks again. */
+export function covers(held: GateAccess | undefined, required: GateAccess): boolean {
+    if (!held || held === 'none' || required === 'none') {
+        return false;
+    }
+
+    return ladder.indexOf(held) >= ladder.indexOf(required);
+}

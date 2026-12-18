@@ -1,3 +1,7 @@
+import { Head, Link } from '@inertiajs/react';
+
+import { Button } from '@/components/ui/button';
+
 interface Props {
     error: {
         status: number;
@@ -7,15 +11,13 @@ interface Props {
 
 export default function Error({ error }: Props) {
     return (
-        <>
-            <div className="flex min-h-screen items-center justify-center bg-white px-6 text-[#1b1b18]">
-                <main className="flex items-center gap-4 text-[#706f6c]">
-                    <span className="border-r border-[#1b1b18]/10 pr-4 text-lg font-medium text-[#1b1b18]">
-                        {error.status}
-                    </span>
-                    <p className="text-sm">{error.message}</p>
-                </main>
-            </div>
-        </>
+        <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background px-6 text-center">
+            <Head title={`${error.status}`} />
+            <p className="text-6xl font-semibold tracking-tight text-primary tabular-nums">{error.status}</p>
+            <p className="max-w-md text-muted-foreground">{error.message}</p>
+            <Button variant="outline" asChild>
+                <Link href="/">Go home</Link>
+            </Button>
+        </div>
     );
 }

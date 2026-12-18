@@ -1,3 +1,11 @@
+mod account;
+mod activity_log;
+mod role;
+mod site_setting;
 mod user;
 
-pub use user::{User, UserFactory};
+pub use account::{PasswordHistory, UserProfile};
+pub use activity_log::{ActivityAction, ActivityLog};
+pub use role::{ADMIN_GATES, GateAccess, GateMap, Role, RoleFactory, full_gates};
+pub use site_setting::{EmailSettings, General, Security, SiteConfig, SiteSetting};
+pub use user::{User, UserFactory, UserStatus, UserType};

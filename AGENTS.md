@@ -34,6 +34,19 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
 
+## House Style (Ezeh Start)
+
+This kit ports the PHP Ezeh Start starter kit. These rules carry its conventions over; extend them as features land.
+
+- **Two workspaces, fixed in code.** `UserType` decides where an account signs in: members at `/app`, admins at `/app-splash`. Each group runs `workspace(UserType::…)` (status, type, strict verification, last seen). Account screens (`handlers/account/`) are routed in both groups.
+- **Roles are rows; gates are a ladder.** An admin screen declares the lowest `GateAccess` it needs with `gate("key", Level)` on its route. A new gated screen adds its key to `ADMIN_GATES` first. The frontend hides controls with `covers()`, but the route middleware is the actual check.
+- **Every admin write is logged** with `ActivityLog::entry(..).by(&admin).from(&request).save()`, including `changes(original, new)` where something was edited.
+- **Every destructive action confirms through `<ConfirmDialog>`**, never `window.confirm`.
+- **Emailed codes go through `actions::OneTimeCode`**: hashed, destroyed after 5 wrong guesses, no resend inside 60 seconds. Password reset never reveals whether an address has an account.
+- **Site settings live in `SiteConfig`** (`models/site_setting.rs`). Every field has a serde default, so add a key there first, then its form field.
+- **Password changes go through `actions::passwords`**, so the history check and pruning always run.
+- **UI is shadcn/ui** copied into `resources/js/components/ui`. Pages use `WorkspaceLayout` or `AuthLayout`.
+
 ## Skills
 
 Load the relevant skill under `.agents/skills/` when working on these areas:

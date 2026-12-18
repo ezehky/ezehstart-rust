@@ -1,0 +1,17 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Welcome, {{ name }}</h1>
+    <p>Your account at {{ app_name }} is ready.</p>
+
+    {% if code %}
+        <p>Confirm your email address with this code:</p>
+
+        {% call mail.panel() %}
+            <strong style="font-size: 24px; letter-spacing: 6px;">{{ code }}</strong>
+        {% endcall %}
+
+        <p>It expires in {{ minutes }} minutes. If you didn't create this account, you can ignore this email.</p>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,196 @@
+import { Form, usePage } from '@inertiajs/react';
+
+import { Field } from '@/components/field';
+import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import WorkspaceLayout from '@/layouts/workspace-layout';
+import { covers, type SharedProps } from '@/types';
+
+interface SiteConfig {
+    general: { name: string; email: string; phone: string; address: string; timezone: string };
+    security: {
+        registration: boolean;
+        login_max_attempts: number;
+        login_decay_seconds: number;
+        password_history: number;
+    };
+    email: { verification: boolean; verification_strict: boolean };
+}
+
+function Switch({
+    name,
+    label,
+    defaultChecked,
+    disabled,
+}: {
+    name: string;
+    label: string;
+    defaultChecked: boolean;
+    disabled: boolean;
+}) {
+    return (
+        <Label htmlFor={name} className="font-normal">
+            <Checkbox id={name} name={name} value="1" defaultChecked={defaultChecked} disabled={disabled} />
+            {label}
+        </Label>
+    );
+}
+
+export default function SiteSettings({ config }: { config: SiteConfig }) {
+    const { gates } = usePage<SharedProps>().props.auth;
+    const readOnly = !covers(gates['config.site'], 'modify');
+
+    return (
+        <WorkspaceLayout title="Site settings">
+            <PageHeader title="Site settings" description="Changes here take effect immediately, without a deploy." />
+
+            <Form
+                action="/app-splash/settings"
+                method="put"
+                options={{ preserveScroll: true }}
+                className="grid max-w-3xl gap-6"
+            >
+                {({ errors, processing }) => (
+                    <fieldset disabled={readOnly} className="grid gap-6">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Site</CardTitle>
+                                <CardDescription>
+                                    The name and contact details shown to visitors and in emails.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid gap-5 sm:grid-cols-2">
+                                <Field label="Site name" htmlFor="name" error={errors.name}>
+                                    <Input id="name" name="name" defaultValue={config.general.name} required />
+                                </Field>
+                                <Field label="Timezone" htmlFor="timezone" error={errors.timezone}>
+                                    <Input
+                                        id="timezone"
+                                        name="timezone"
+                                        defaultValue={config.general.timezone}
+                                        required
+                                    />
+                                </Field>
+                                <Field label="Contact email" htmlFor="email" error={errors.email}>
+                                    <Input id="email" name="email" type="email" defaultValue={config.general.email} />
+                                </Field>
+                                <Field label="Phone" htmlFor="phone" error={errors.phone}>
+                                    <Input id="phone" name="phone" defaultValue={config.general.phone} />
+                                </Field>
+                                <div className="sm:col-span-2">
+                                    <Field label="Address" htmlFor="address" error={errors.address}>
+                                        <Textarea
+                                            id="address"
+                                            name="address"
+                                            rows={2}
+                                            defaultValue={config.general.address}
+                                        />
+                                    </Field>
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Security</CardTitle>
+                                <CardDescription>
+                                    Switching registration off closes the route, not just the link.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid gap-5">
+                                <Switch
+                                    name="registration"
+                                    label="Allow new accounts to register"
+                                    defaultChecked={config.security.registration}
+                                    disabled={readOnly}
+                                />
+                                <div className="grid gap-5 sm:grid-cols-3">
+                                    <Field
+                                        label="Sign-in attempts"
+                                        htmlFor="login_max_attempts"
+                                        error={errors.login_max_attempts}
+                                        hint="Per address and client."
+                                    >
+                                        <Input
+                                            id="login_max_attempts"
+                                            name="login_max_attempts"
+                                            type="number"
+                                            min={1}
+                                            max={50}
+                                            defaultValue={config.security.login_max_attempts}
+                                        />
+                                    </Field>
+                                    <Field
+                                        label="Lockout (seconds)"
+                                        htmlFor="login_decay_seconds"
+                                        error={errors.login_decay_seconds}
+                                    >
+                                        <Input
+                                            id="login_decay_seconds"
+                                            name="login_decay_seconds"
+                                            type="number"
+                                            min={10}
+                                            max={3600}
+                                            defaultValue={config.security.login_decay_seconds}
+                                        />
+                                    </Field>
+                                    <Field
+                                        label="Password history"
+                                        htmlFor="password_history"
+                                        error={errors.password_history}
+                                        hint="Earlier passwords refused. 0 is off."
+                                    >
+                                        <Input
+                                            id="password_history"
+                                            name="password_history"
+                                            type="number"
+                                            min={0}
+                                            max={24}
+                                            defaultValue={config.security.password_history}
+                                        />
+                                    </Field>
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Email verification</CardTitle>
+                                <CardDescription>
+                                    New accounts confirm their address with a six-digit code.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid gap-4">
+                                <Switch
+                                    name="verification"
+                                    label="Send a verification code on registration"
+                                    defaultChecked={config.email.verification}
+                                    disabled={readOnly}
+                                />
+                                <Switch
+                                    name="verification_strict"
+                                    label="Keep unverified members out of their workspace until they verify"
+                                    defaultChecked={config.email.verification_strict}
+                                    disabled={readOnly}
+                                />
+                            </CardContent>
+                        </Card>
+
+                        {!readOnly && (
+                            <div>
+                                <Button type="submit" disabled={processing}>
+                                    Save settings
+                                </Button>
+                            </div>
+                        )}
+                    </fieldset>
+                )}
+            </Form>
+        </WorkspaceLayout>
+    );
+}
