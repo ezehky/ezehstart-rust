@@ -1,4 +1,4 @@
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { InputError } from '@/components/field';
@@ -38,7 +38,9 @@ export default function Index({ admins, roles }: { admins: Paginated<Admin>; rol
                     {admins.data.map((admin) => (
                         <div key={admin.id} className="flex flex-wrap items-center gap-3 px-4 py-4">
                             <div className="grid flex-1">
-                                <span className="font-medium">{admin.name}</span>
+                                <Link href={`/app-splash/admins/${admin.id}`} className="font-medium hover:underline">
+                                    {admin.name}
+                                </Link>
                                 <span className="text-sm text-muted-foreground">{admin.email}</span>
                             </div>
                             <div className="flex flex-wrap gap-1">

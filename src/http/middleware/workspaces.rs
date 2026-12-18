@@ -3,6 +3,7 @@ use laravel::http::{Next, middleware};
 use laravel::model::update;
 use laravel::prelude::*;
 
+use crate::actions::impersonation;
 use crate::models::{GateAccess, SiteConfig, User, UserType};
 
 /// The guard in front of a workspace: a signed-in account of this type, in a status that may
@@ -10,10 +11,22 @@ use crate::models::{GateAccess, SiteConfig, User, UserType};
 #[middleware]
 pub async fn workspace(
     auth: Auth<User>,
+    session: Session,
     request: Request,
     next: Next,
     workspace: UserType,
 ) -> laravel::Result<Response> {
+    if impersonation::has_expired(&session) {
+        let redirect = match impersonation::stop(&auth, &session, &request).await? {
+            Some(admin) => Redirect::to(admin.user_type.dashboard_path()),
+            None => Redirect::to("/login"),
+        };
+
+        return Ok(redirect
+            .with("status", "Your hour viewing the site as somebody else is up.")
+            .into_response());
+    }
+
     let Some(mut user) = auth.user().await? else {
         return Ok(Redirect::to("/login").into_response());
     };
@@ -36,10 +49,12 @@ pub async fn workspace(
         }
     }
 
-    // Only once a minute, so a busy session isn't a write on every request...
+    // Only once a minute, so a busy session isn't a write on every request, and never while
+    // an administrator is looking, which isn't the member coming back...
     let stale = user
         .last_seen_at
         .is_none_or(|seen| seen.as_second() < laravel::now().timestamp().as_second() - 60);
+    let stale = stale && !impersonation::is_impersonating(&session);
 
     if stale {
         update!(user {
@@ -67,6 +82,15 @@ pub async fn gate(
     };
 
     laravel::abort_unless(allowed, 403)?;
+
+    Ok(next.run(request).await)
+}
+
+/// Close a screen that alters the account while an administrator is viewing it as the member.
+/// Impersonation is for looking...
+#[middleware]
+pub async fn not_impersonating(session: Session, request: Request, next: Next) -> laravel::Result<Response> {
+    laravel::abort_if(impersonation::is_impersonating(&session), 404)?;
 
     Ok(next.run(request).await)
 }

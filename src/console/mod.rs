@@ -1,8 +1,26 @@
+mod accounts;
 mod inspire;
 
 use laravel::schedule::{self, Schedule};
 
+/// The deletion warnings go out before the sweep, in the same morning, so nobody is told
+/// their account goes tomorrow by a run that then deletes it.
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
-    schedule.command("inspire").hourly();
+    schedule
+        .command("account:send-deletion-reminders")
+        .daily_at("08:00")
+        .without_overlapping();
+    schedule
+        .command("account:process-deletions")
+        .daily_at("08:15")
+        .without_overlapping();
+    schedule
+        .command("account:prune-unverified")
+        .daily_at("08:30")
+        .without_overlapping();
+    schedule
+        .command("account:send-inactivity-reminders")
+        .daily_at("10:00")
+        .without_overlapping();
 }

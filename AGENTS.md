@@ -45,6 +45,9 @@ This kit ports the PHP Ezeh Start starter kit. These rules carry its conventions
 - **Emailed codes go through `actions::OneTimeCode`**: hashed, destroyed after 5 wrong guesses, no resend inside 60 seconds. Password reset never reveals whether an address has an account.
 - **Site settings live in `SiteConfig`** (`models/site_setting.rs`). Every field has a serde default, so add a key there first, then its form field.
 - **Password changes go through `actions::passwords`**, so the history check and pruning always run.
+- **Deletion is a window, not an event.** Member deletion goes through `actions::account_deletion` (schedule, cancel, finalize). An anonymized account keeps its row with `deleted_at` set, so every listing filters `User::is_live()`; only the deleted-accounts screen shows the rest.
+- **Impersonation goes through `actions::impersonation`.** Members only, the real identity kept in the session, both ends logged, one hour at most. A route that changes the account sits behind `not_impersonating`.
+- **Sweeps read their switches on every run** (`src/console/accounts.rs`) and claim each account with a conditional update or a unique insert, so overlapping runs never mail twice. Each takes `--dry-run`.
 - **UI is shadcn/ui** copied into `resources/js/components/ui`. Pages use `WorkspaceLayout` or `AuthLayout`.
 
 ## Skills

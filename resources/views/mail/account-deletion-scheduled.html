@@ -1,0 +1,12 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Hi {{ name }},</h1>
+    <p>As you asked, your account at {{ app_name }} is scheduled for deletion on <strong>{{ date }}</strong>.</p>
+    <p>Until then everything stays as it is, and you can still sign in. If you change your mind, cancel the deletion here:</p>
+
+    {{ mail.button("Keep my account", cancel_url) }}
+
+    <p>If you didn't ask for this, cancel it with the button above and change your password.</p>
+{% endblock %}

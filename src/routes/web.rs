@@ -1,8 +1,9 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::ValidateSignature;
 use laravel::prelude::*;
 
-use crate::http::handlers::{account, admin, auth, dashboard, member, welcome};
-use crate::http::middleware::{gate, workspace};
+use crate::http::handlers::{account, admin, auth, dashboard, impersonation, member, welcome};
+use crate::http::middleware::{gate, not_impersonating, workspace};
 use crate::models::{GateAccess, UserType};
 
 pub fn routes(route: &mut Router) {
@@ -19,8 +20,14 @@ pub fn routes(route: &mut Router) {
         route.post("/reset-password", auth::password_reset::update);
     });
 
+    // Outside every group: the link has to work straight from the email, signed in or not...
+    route
+        .get("/account/restore/{user}", account::deletion_link::show)
+        .middleware(ValidateSignature);
+
     route.middleware(Authenticate).group(|route| {
         route.post("/logout", auth::session::destroy);
+        route.delete("/impersonation", impersonation::destroy);
         route.get("/dashboard", dashboard::show);
         route.get("/email/verify", auth::email_verification::show);
         route.post("/email/verify", auth::email_verification::store);
@@ -33,6 +40,12 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             route.get("/", member::dashboard::show);
             account_routes(route);
+
+            route.middleware(not_impersonating).group(|route| {
+                route.get("/delete-account", account::deletion::edit);
+                route.post("/delete-account", account::deletion::store);
+                route.delete("/delete-account", account::deletion::destroy);
+            });
         });
 
     route
@@ -46,10 +59,13 @@ pub fn routes(route: &mut Router) {
 /// The same account screens in both workspaces; the session decides whose account it is.
 fn account_routes(route: &mut Router) {
     route.get("/profile", account::profile::edit);
-    route.put("/profile", account::profile::update);
-    route.get("/security", account::password::edit);
-    route.put("/security/password", account::password::update);
-    route.delete("/security/other-sessions", account::other_sessions::destroy);
+
+    route.middleware(not_impersonating).group(|route| {
+        route.put("/profile", account::profile::update);
+        route.get("/security", account::password::edit);
+        route.put("/security/password", account::password::update);
+        route.delete("/security/other-sessions", account::other_sessions::destroy);
+    });
 }
 
 fn admin_routes(route: &mut Router) {
@@ -64,8 +80,24 @@ fn admin_routes(route: &mut Router) {
         .get("/members", admin::members::index)
         .middleware(gate("users.members", View));
     route
+        .get("/members/{user}", admin::members::show)
+        .middleware(gate("users.members", View));
+    route
+        .put("/members/{user}", admin::members::update)
+        .middleware(gate("users.members", Modify));
+    route
+        .post("/members/{user}/impersonation", admin::impersonations::store)
+        .middleware(gate("users.members", Full));
+
+    route
         .get("/admins", admin::admins::index)
         .middleware(gate("users.admins", View));
+    route
+        .get("/admins/{user}", admin::admins::show)
+        .middleware(gate("users.admins", View));
+    route
+        .put("/admins/{user}", admin::admins::update)
+        .middleware(gate("users.admins", Modify));
     route
         .put("/admins/{user}/roles", admin::admin_roles::update)
         .middleware(gate("users.admins", Modify));
@@ -92,6 +124,16 @@ fn admin_routes(route: &mut Router) {
     route
         .get("/activity", admin::activity::index)
         .middleware(gate("users.activity", View));
+
+    route
+        .get("/deleted-accounts", admin::deleted_accounts::index)
+        .middleware(gate("users.deleted", View));
+    route
+        .put("/deleted-accounts/{user}", admin::deleted_accounts::update)
+        .middleware(gate("users.deleted", Modify));
+    route
+        .delete("/deleted-accounts/{user}", admin::deleted_accounts::destroy)
+        .middleware(gate("users.deleted", Full));
 
     route
         .get("/settings", admin::site_settings::edit)

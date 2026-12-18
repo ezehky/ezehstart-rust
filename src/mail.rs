@@ -25,3 +25,47 @@ pub struct PasswordResetCode {
     pub code: String,
     pub minutes: i64,
 }
+
+#[derive(Mailable)]
+#[mail(subject = "Your account is scheduled for deletion")]
+pub struct AccountDeletionScheduled {
+    pub app_name: String,
+    pub name: String,
+    pub date: String,
+    pub cancel_url: String,
+}
+
+#[derive(Mailable)]
+#[mail(subject = "Your account will be deleted {lead}")]
+pub struct AccountDeletionReminder {
+    pub app_name: String,
+    pub name: String,
+    pub lead: String,
+    pub date: String,
+    pub cancel_url: String,
+}
+
+#[derive(Mailable)]
+#[mail(subject = "Your account is no longer scheduled for deletion")]
+pub struct AccountDeletionCancelled {
+    pub app_name: String,
+    pub name: String,
+}
+
+#[derive(Mailable)]
+#[mail(subject = "Please verify your email address")]
+pub struct UnverifiedAccountWarning {
+    pub app_name: String,
+    pub name: String,
+    pub days: i64,
+    pub url: String,
+}
+
+#[derive(Mailable)]
+#[mail(subject = "We missed you at {app_name}")]
+pub struct InactivityReminder {
+    pub app_name: String,
+    pub name: String,
+    pub days_away: i64,
+    pub url: String,
+}

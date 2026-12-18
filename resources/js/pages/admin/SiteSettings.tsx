@@ -19,7 +19,44 @@ interface SiteConfig {
         login_decay_seconds: number;
         password_history: number;
     };
-    email: { verification: boolean; verification_strict: boolean };
+    email: {
+        verification: boolean;
+        verification_strict: boolean;
+        unverified_auto_delete: boolean;
+        unverified_notice_days: number;
+        unverified_delete_days: number;
+    };
+    accounts: {
+        deletion: boolean;
+        deletion_days: number;
+        anonymize_after_deletion: boolean;
+        inactivity_reminder: boolean;
+        inactivity_reminder_days: number;
+    };
+}
+
+function DaysField({
+    name,
+    label,
+    error,
+    hint,
+    min,
+    max,
+    defaultValue,
+}: {
+    name: string;
+    label: string;
+    error?: string;
+    hint?: string;
+    min: number;
+    max: number;
+    defaultValue: number;
+}) {
+    return (
+        <Field label={label} htmlFor={name} error={error} hint={hint}>
+            <Input id={name} name={name} type="number" min={min} max={max} defaultValue={defaultValue} />
+        </Field>
+    );
 }
 
 function Switch({
@@ -178,6 +215,79 @@ export default function SiteSettings({ config }: { config: SiteConfig }) {
                                     defaultChecked={config.email.verification_strict}
                                     disabled={readOnly}
                                 />
+                                <Switch
+                                    name="unverified_auto_delete"
+                                    label="Warn members who never verify, then remove their accounts"
+                                    defaultChecked={config.email.unverified_auto_delete}
+                                    disabled={readOnly}
+                                />
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    <DaysField
+                                        name="unverified_notice_days"
+                                        label="Warn after (days)"
+                                        hint="Counted from sign-up."
+                                        error={errors.unverified_notice_days}
+                                        min={1}
+                                        max={30}
+                                        defaultValue={config.email.unverified_notice_days}
+                                    />
+                                    <DaysField
+                                        name="unverified_delete_days"
+                                        label="Remove after (days)"
+                                        hint="Counted from sign-up; always after the warning."
+                                        error={errors.unverified_delete_days}
+                                        min={2}
+                                        max={60}
+                                        defaultValue={config.email.unverified_delete_days}
+                                    />
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Accounts</CardTitle>
+                                <CardDescription>
+                                    Deletion is a window, not an event: nothing is removed until it runs out.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid gap-4">
+                                <Switch
+                                    name="account_deletion"
+                                    label="Let members delete their own account"
+                                    defaultChecked={config.accounts.deletion}
+                                    disabled={readOnly}
+                                />
+                                <Switch
+                                    name="anonymize_after_deletion"
+                                    label="Keep an anonymized record when an account has history"
+                                    defaultChecked={config.accounts.anonymize_after_deletion}
+                                    disabled={readOnly}
+                                />
+                                <Switch
+                                    name="inactivity_reminder"
+                                    label="Send one reminder to members who have gone quiet"
+                                    defaultChecked={config.accounts.inactivity_reminder}
+                                    disabled={readOnly}
+                                />
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    <DaysField
+                                        name="account_deletion_days"
+                                        label="Deletion window (days)"
+                                        error={errors.account_deletion_days}
+                                        min={1}
+                                        max={365}
+                                        defaultValue={config.accounts.deletion_days}
+                                    />
+                                    <DaysField
+                                        name="inactivity_reminder_days"
+                                        label="Quiet for (days)"
+                                        error={errors.inactivity_reminder_days}
+                                        min={1}
+                                        max={365}
+                                        defaultValue={config.accounts.inactivity_reminder_days}
+                                    />
+                                </div>
                             </CardContent>
                         </Card>
 

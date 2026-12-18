@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::invalid;
 
+use crate::actions::impersonation;
 use crate::http::handlers::dashboard;
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, User};
 
@@ -67,7 +68,21 @@ pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redire
     Ok(Redirect::intended(dashboard::show, ()))
 }
 
-pub async fn destroy(auth: Auth<User>, inertia: Inertia, request: Request) -> laravel::Result<Redirect> {
+pub async fn destroy(
+    auth: Auth<User>,
+    inertia: Inertia,
+    session: Session,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    // Signing out of a borrowed session mustn't rotate the member's remember token as well...
+    if impersonation::is_impersonating(&session) {
+        impersonation::forget(&session);
+        auth.logout_current_device().await?;
+        inertia.clear_history();
+
+        return Ok(Redirect::to("/login"));
+    }
+
     if let Some(user) = auth.user().await? {
         ActivityLog::entry(ActivityAction::Logout, "Signed out.")
             .by(&user)

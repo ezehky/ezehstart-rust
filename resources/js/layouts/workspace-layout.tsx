@@ -1,6 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
+    Archive,
+    Eye,
     ChevronsUpDown,
     KeyRound,
     LayoutGrid,
@@ -8,6 +10,7 @@ import {
     Menu,
     Settings,
     ShieldCheck,
+    Trash2,
     User as UserIcon,
     UserCog,
     Users,
@@ -41,6 +44,7 @@ const adminNavigation: NavItem[] = [
     { title: 'Administrators', href: '/app-splash/admins', icon: UserCog, gate: 'users.admins' },
     { title: 'Roles', href: '/app-splash/roles', icon: ShieldCheck, gate: 'users.roles' },
     { title: 'Activity log', href: '/app-splash/activity', icon: Activity, gate: 'users.activity' },
+    { title: 'Deleted accounts', href: '/app-splash/deleted-accounts', icon: Archive, gate: 'users.deleted' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
 ];
 
@@ -63,12 +67,15 @@ export function useWorkspacePrefix() {
 }
 
 export default function WorkspaceLayout({ title, children }: { title: string; children: ReactNode }) {
-    const { auth, name } = usePage<SharedProps>().props;
+    const { auth, name, impersonating, accountDeletion } = usePage<SharedProps>().props;
     const { url } = usePage();
     const [open, setOpen] = useState(false);
     const prefix = useWorkspacePrefix();
     const isAdmin = auth.user?.user_type === 'admin';
-    const items = visible(isAdmin ? adminNavigation : memberNavigation, auth.gates);
+    const memberItems = accountDeletion
+        ? [...memberNavigation, { title: 'Delete account', href: '/app/delete-account', icon: Trash2 }]
+        : memberNavigation;
+    const items = visible(isAdmin ? adminNavigation : memberItems, auth.gates);
 
     const isCurrent = (href: string) => (href === prefix ? url === href || url === `${href}/` : url.startsWith(href));
 
@@ -147,8 +154,32 @@ export default function WorkspaceLayout({ title, children }: { title: string; ch
                     <span className="font-medium">{title}</span>
                 </header>
 
+                {impersonating && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-amber-100 px-4 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+                        <span className="flex items-center gap-2">
+                            <Eye className="size-4" />
+                            Viewing the site as <strong>{auth.user?.name}</strong>. Account changes are closed;{' '}
+                            {impersonating.minutesRemaining} min left.
+                        </span>
+                        <Button size="sm" variant="outline" onClick={() => router.delete('/impersonation')}>
+                            Return to my account
+                        </Button>
+                    </div>
+                )}
+
                 <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 md:p-8">
                     <StatusBanner />
+                    {auth.user?.status === 'pending_deletion' && !isAdmin && (
+                        <div
+                            role="alert"
+                            className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm"
+                        >
+                            Your account is scheduled for deletion.{' '}
+                            <Link href="/app/delete-account" className="font-medium underline underline-offset-4">
+                                Keep my account
+                            </Link>
+                        </div>
+                    )}
                     {children}
                 </main>
             </div>

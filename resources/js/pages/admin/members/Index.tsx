@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { formatDate } from '@/components/activity-list';
@@ -51,7 +51,11 @@ export default function Index({ members, filters }: { members: Paginated<User>; 
                         <tbody className="divide-y">
                             {members.data.map((member) => (
                                 <tr key={member.id}>
-                                    <td className="px-4 py-3 font-medium">{member.name}</td>
+                                    <td className="px-4 py-3 font-medium">
+                                        <Link href={`/app-splash/members/${member.id}`} className="hover:underline">
+                                            {member.name}
+                                        </Link>
+                                    </td>
                                     <td className="px-4 py-3">
                                         {member.email}
                                         {!member.email_verified_at && (
@@ -62,7 +66,7 @@ export default function Index({ members, filters }: { members: Paginated<User>; 
                                     </td>
                                     <td className="px-4 py-3">
                                         <Badge variant={member.status === 'active' ? 'secondary' : 'destructive'}>
-                                            {member.status}
+                                            {member.status.replace('_', ' ')}
                                         </Badge>
                                     </td>
                                     <td className="px-4 py-3 text-muted-foreground">{formatDate(member.created_at)}</td>

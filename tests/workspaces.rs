@@ -210,6 +210,11 @@ async fn site_settings_are_saved(app: Application) -> laravel::Result<()> {
             ("login_decay_seconds", "120"),
             ("password_history", "5"),
             ("verification_strict", "1"),
+            ("unverified_notice_days", "2"),
+            ("unverified_delete_days", "5"),
+            ("account_deletion", "1"),
+            ("account_deletion_days", "14"),
+            ("inactivity_reminder_days", "30"),
         ])
         .await
         .assert_redirect();
@@ -219,6 +224,9 @@ async fn site_settings_are_saved(app: Application) -> laravel::Result<()> {
     assert_eq!(config.general.name, "Ezeh Start");
     assert!(!config.security.registration);
     assert_eq!(config.security.login_max_attempts, 3);
+    assert!(config.accounts.deletion);
+    assert_eq!(config.accounts.deletion_days, 14);
+    assert!(!config.accounts.anonymize_after_deletion);
     assert!(
         !config.email.verification_strict,
         "strict without verification is meaningless"
@@ -239,6 +247,7 @@ async fn every_screen_renders_its_page(app: Application) -> laravel::Result<()> 
         ("/app-splash/roles", "admin/roles/Index"),
         ("/app-splash/roles/create", "admin/roles/Form"),
         ("/app-splash/activity", "admin/activity/Index"),
+        ("/app-splash/deleted-accounts", "admin/deleted-accounts/Index"),
         ("/app-splash/settings", "admin/SiteSettings"),
         ("/app-splash/profile", "account/Profile"),
         ("/app-splash/security", "account/Security"),

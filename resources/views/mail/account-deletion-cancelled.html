@@ -1,0 +1,7 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <h1>Hi {{ name }},</h1>
+    <p>Your account at {{ app_name }} is no longer scheduled for deletion. Nothing has changed, and you can carry on as before.</p>
+    <p>If you didn't cancel this yourself, please change your password.</p>
+{% endblock %}

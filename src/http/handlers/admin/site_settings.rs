@@ -1,7 +1,7 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::models::{ActivityAction, ActivityLog, EmailSettings, General, Security, SiteConfig, User};
+use crate::models::{Accounts, ActivityAction, ActivityLog, EmailSettings, General, Security, SiteConfig, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -29,6 +29,22 @@ pub struct SiteSettingsForm {
     verification: bool,
     #[serde(default)]
     verification_strict: bool,
+    #[serde(default)]
+    unverified_auto_delete: bool,
+    #[validate(required, between(1, 30))]
+    unverified_notice_days: u32,
+    #[validate(required, between(2, 60), gt(unverified_notice_days))]
+    unverified_delete_days: u32,
+    #[serde(default)]
+    account_deletion: bool,
+    #[validate(required, between(1, 365))]
+    account_deletion_days: u32,
+    #[serde(default)]
+    anonymize_after_deletion: bool,
+    #[serde(default)]
+    inactivity_reminder: bool,
+    #[validate(required, between(1, 365))]
+    inactivity_reminder_days: u32,
 }
 
 pub async fn edit() -> laravel::Result<Page> {
@@ -59,6 +75,16 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             verification: form.verification,
             // Strict means nothing without verification, so it can't be left on by itself...
             verification_strict: form.verification && form.verification_strict,
+            unverified_auto_delete: form.unverified_auto_delete,
+            unverified_notice_days: form.unverified_notice_days,
+            unverified_delete_days: form.unverified_delete_days,
+        },
+        accounts: Accounts {
+            deletion: form.account_deletion,
+            deletion_days: form.account_deletion_days,
+            anonymize_after_deletion: form.anonymize_after_deletion,
+            inactivity_reminder: form.inactivity_reminder,
+            inactivity_reminder_days: form.inactivity_reminder_days,
         },
     };
 

@@ -1,0 +1,9 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Hi {{ name }},</h1>
+    <p>We haven't seen you at {{ app_name }} for {{ days_away }} days. Your account is just as you left it.</p>
+
+    {{ mail.button("Sign in", url) }}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Hi {{ name }},</h1>
+    <p>You created an account at {{ app_name }}, but the email address hasn't been verified yet.</p>
+    <p>Unverified accounts are removed, so please verify yours within <strong>{{ days }} day{% if days != 1 %}s{% endif %}</strong> to keep it.</p>
+
+    {{ mail.button("Verify my email", url) }}
+
+    <p>If you didn't create this account, you can ignore this email and it will be removed.</p>
+{% endblock %}

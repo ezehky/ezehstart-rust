@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticatable, RememberToken};
-use laravel::db::Json;
+use laravel::db::{Condition, Json};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{BelongsToMany, Faker, HasMany, HasOne, IntoCreate, create, factory, model};
@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{GateAccess, GateMap, PasswordHistory, Role, UserProfile};
+use crate::models::{ActivityLog, GateAccess, GateMap, PasswordHistory, Role, UserDeletionReminder, UserProfile};
 
 /// Which workspace an account signs in to. Fixed in code because a workspace is: a new one
 /// needs its own middleware and route group, which no form can conjure.
@@ -34,15 +34,28 @@ pub enum UserStatus {
     #[default]
     Active,
     Suspended,
+    /// The account holder asked for the account to go. It still signs in and is still theirs:
+    /// the grace period exists so a change of mind has somewhere to land.
+    PendingDeletion,
+    /// The grace period ran out and the account was anonymized rather than removed, because
+    /// other rows still point at it. Nothing signs in from here.
+    Deleted,
 }
 
 impl UserStatus {
     /// Why an account in this status may not sign in, or `None` when it may.
     pub fn blocked_message(self) -> Option<&'static str> {
         match self {
-            UserStatus::Active => None,
+            UserStatus::Active | UserStatus::PendingDeletion => None,
             UserStatus::Suspended => Some("Your account has been suspended. Please contact support."),
+            UserStatus::Deleted => Some("This account has been deleted."),
         }
+    }
+
+    /// An active/suspended switch can't express either deletion state, and saving over one
+    /// would quietly cancel a deletion or revive an account that is gone.
+    pub fn in_deletion_flow(self) -> bool {
+        matches!(self, UserStatus::PendingDeletion | UserStatus::Deleted)
     }
 }
 
@@ -65,6 +78,13 @@ pub struct User {
     pub gates: Option<Json<GateMap>>,
     pub timezone: Option<String>,
     pub last_seen_at: Option<Timestamp>,
+    pub deletion_requested_at: Option<Timestamp>,
+    pub deletion_scheduled_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub unverified_notice_sent_at: Option<Timestamp>,
+    #[serde(skip)]
+    pub inactivity_reminder_sent_at: Option<Timestamp>,
+    pub deleted_at: Option<Timestamp>,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
@@ -76,9 +96,18 @@ pub struct User {
     pub profile: HasOne<UserProfile>,
     #[has_many]
     pub password_histories: HasMany<PasswordHistory>,
+    #[has_many]
+    pub deletion_reminders: HasMany<UserDeletionReminder>,
+    #[has_many]
+    pub activity_logs: HasMany<ActivityLog>,
 }
 
 impl User {
+    /// Every account still on the books: anonymized rows are left out of every listing.
+    pub fn is_live() -> Condition {
+        User::deleted_at.is_null()
+    }
+
     pub fn is_admin(&self) -> bool {
         self.user_type == UserType::Admin
     }
@@ -146,5 +175,13 @@ impl UserFactory {
 
     pub fn suspended(self) -> Self {
         self.state(|user, _| user.status(UserStatus::Suspended))
+    }
+
+    pub fn pending_deletion(self) -> Self {
+        self.state(|user, _| {
+            user.status(UserStatus::PendingDeletion)
+                .deletion_requested_at(laravel::now())
+                .deletion_scheduled_at(laravel::now().plus(30.days()))
+        })
     }
 }

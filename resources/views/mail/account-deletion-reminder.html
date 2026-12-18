@@ -1,0 +1,10 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Hi {{ name }},</h1>
+    <p>Your account at {{ app_name }} will be deleted {{ lead }}, on <strong>{{ date }}</strong>.</p>
+    <p>If you'd like to keep it, there's still time:</p>
+
+    {{ mail.button("Keep my account", cancel_url) }}
+{% endblock %}

@@ -2,6 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
+use crate::actions::impersonation;
 use crate::models::{SiteConfig, User};
 
 pub struct HandleInertiaRequests;
@@ -9,7 +10,7 @@ pub struct HandleInertiaRequests;
 impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let user: Option<User> = request.user().await?;
-        let site = SiteConfig::load().await?.general;
+        let config = SiteConfig::load().await?;
 
         // The sidebar shows only what this account's gates reach; the routes check again...
         let gates = match &user {
@@ -17,10 +18,21 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => Default::default(),
         };
 
+        let session = request.session().ok();
+
+        let impersonating = match session {
+            Some(session) if impersonation::is_impersonating(session) => Some(json!({
+                "minutesRemaining": impersonation::minutes_remaining(session),
+            })),
+            _ => None,
+        };
+
         Ok(props! {
-            name => site.name,
+            name => config.general.name,
             auth => json!({ "user": user, "gates": gates }),
-            status => request.session().ok().and_then(|session| session.get::<String>("status")),
+            status => session.and_then(|session| session.get::<String>("status")),
+            impersonating,
+            accountDeletion => config.accounts.deletion,
         })
     }
 

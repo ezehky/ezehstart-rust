@@ -21,6 +21,14 @@ pub enum ActivityAction {
     RoleUpdate,
     RoleDelete,
     SettingsUpdate,
+    AccountDeleteSchedule,
+    AccountDeleteCancel,
+    AccountDelete,
+    AccountAnonymize,
+    AccountRestore,
+    AccountPurge,
+    ImpersonationStart,
+    ImpersonationStop,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.
@@ -72,6 +80,12 @@ pub struct Entry {
 impl Entry {
     pub fn by(mut self, user: &User) -> Self {
         self.user_id = Some(user.id);
+        self
+    }
+
+    /// The actor when there may not be one, such as a scheduled sweep...
+    pub fn by_maybe(mut self, user: Option<&User>) -> Self {
+        self.user_id = user.map(|user| user.id);
         self
     }
 

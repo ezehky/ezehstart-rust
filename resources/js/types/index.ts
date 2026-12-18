@@ -2,6 +2,8 @@ export type GateAccess = 'none' | 'view' | 'modify' | 'create' | 'full';
 
 export type GateMap = Record<string, GateAccess>;
 
+export type UserStatus = 'active' | 'suspended' | 'pending_deletion' | 'deleted';
+
 export interface User {
     id: number;
     name: string;
@@ -10,9 +12,12 @@ export interface User {
     phone_number: string | null;
     avatar: string | null;
     user_type: 'user' | 'admin';
-    status: 'active' | 'suspended';
+    status: UserStatus;
     timezone: string | null;
     last_seen_at: string | null;
+    deletion_requested_at: string | null;
+    deletion_scheduled_at: string | null;
+    deleted_at: string | null;
     created_at: string;
     updated_at: string;
 }
@@ -32,6 +37,8 @@ export interface SharedProps {
     name: string;
     auth: { user: User | null; gates: GateMap };
     status: string | null;
+    impersonating: { minutesRemaining: number } | null;
+    accountDeletion: boolean;
     [key: string]: unknown;
 }
 
