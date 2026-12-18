@@ -61,6 +61,14 @@ impl UserStatus {
     }
 }
 
+/// What an account keeps for itself.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Preferences {
+    /// Listing key => the columns this account hides there.
+    pub hidden_columns: std::collections::BTreeMap<String, Vec<String>>,
+}
+
 #[model]
 #[derive(Authenticatable)]
 pub struct User {
@@ -78,6 +86,8 @@ pub struct User {
     pub status: UserStatus,
     #[serde(skip)]
     pub gates: Option<Json<GateMap>>,
+    #[serde(skip)]
+    pub preferences: Option<Json<Preferences>>,
     pub timezone: Option<String>,
     pub last_seen_at: Option<Timestamp>,
     pub deletion_requested_at: Option<Timestamp>,
@@ -141,6 +151,13 @@ impl User {
         }
 
         Ok(gates)
+    }
+
+    pub fn hidden_columns(&self, table: &str) -> Vec<String> {
+        self.preferences
+            .as_ref()
+            .and_then(|preferences| preferences.0.hidden_columns.get(table).cloned())
+            .unwrap_or_default()
     }
 
     pub async fn can_access(&self, gate: &str, required: GateAccess) -> laravel::Result<bool> {

@@ -86,6 +86,9 @@ fn admin_routes(route: &mut Router) {
         .get("/members", admin::members::index)
         .middleware(gate("users.members", View));
     route
+        .get("/members/export", admin::members::export)
+        .middleware(gate("users.members", View));
+    route
         .get("/members/{user}", admin::members::show)
         .middleware(gate("users.members", View));
     route
@@ -97,6 +100,9 @@ fn admin_routes(route: &mut Router) {
 
     route
         .get("/admins", admin::admins::index)
+        .middleware(gate("users.admins", View));
+    route
+        .get("/admins/export", admin::admins::export)
         .middleware(gate("users.admins", View));
     route
         .get("/admins/{user}", admin::admins::show)
@@ -130,6 +136,11 @@ fn admin_routes(route: &mut Router) {
     route
         .get("/activity", admin::activity::index)
         .middleware(gate("users.activity", View));
+    route
+        .get("/activity/export", admin::activity::export)
+        .middleware(gate("users.activity", View));
+
+    route.put("/tables/{table}/columns", admin::table_columns::update);
 
     route
         .get("/deleted-accounts", admin::deleted_accounts::index)

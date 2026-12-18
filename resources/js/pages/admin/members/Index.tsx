@@ -1,93 +1,106 @@
-import { Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { Link } from '@inertiajs/react';
 
 import { formatDate } from '@/components/activity-list';
+import { DataTable, SearchFilter, SelectFilter, visitListing, type TableState } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
-import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import WorkspaceLayout from '@/layouts/workspace-layout';
-import type { Paginated, User } from '@/types';
+import { userStatusLabels, type Paginated, type User, type UserStatus } from '@/types';
 
-export default function Index({ members, filters }: { members: Paginated<User>; filters: { search: string | null } }) {
-    const [search, setSearch] = useState(filters.search ?? '');
+interface Filters {
+    search: string | null;
+    status: UserStatus | null;
+    [key: string]: string | null;
+}
 
-    function submit(event: React.FormEvent) {
-        event.preventDefault();
-        router.get('/app-splash/members', search ? { search } : {}, { preserveState: true });
-    }
+const url = '/app-splash/members';
+
+export default function Index({
+    members,
+    filters,
+    table,
+}: {
+    members: Paginated<User>;
+    filters: Filters;
+    table: TableState;
+}) {
+    const set = (key: keyof Filters, value: string | null) => visitListing(url, { ...filters, [key]: value }, table);
 
     return (
         <WorkspaceLayout title="Members">
-            <PageHeader
-                title="Members"
-                description={`${members.total.toLocaleString()} accounts`}
-                actions={
-                    <form onSubmit={submit}>
-                        <Input
-                            type="search"
+            <PageHeader title="Members" description={`${members.total.toLocaleString()} accounts`} />
+
+            <DataTable
+                table={table}
+                page={members}
+                url={url}
+                filters={filters}
+                subject="members"
+                dateLabel="Joined"
+                empty="No members match."
+                toolbar={
+                    <>
+                        <SearchFilter
+                            value={filters.search}
                             placeholder="Search name or email"
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                            className="w-64"
+                            onSearch={(value) => set('search', value)}
                         />
-                    </form>
+                        <SelectFilter
+                            label="Status"
+                            value={filters.status}
+                            options={Object.entries(userStatusLabels)}
+                            onChange={(value) => set('status', value)}
+                        />
+                    </>
                 }
+                activeFilters={[
+                    ...(filters.search ? [{ key: 'search', label: 'Search', value: filters.search }] : []),
+                    ...(filters.status
+                        ? [{ key: 'status', label: 'Status', value: userStatusLabels[filters.status] }]
+                        : []),
+                ]}
+                cell={(member, key) => <MemberCell member={member} column={key} />}
             />
-
-            <Card className="py-0">
-                <CardContent className="overflow-x-auto px-0">
-                    <table className="w-full text-sm">
-                        <thead className="border-b text-left text-muted-foreground">
-                            <tr>
-                                <th className="px-4 py-3 font-medium">Name</th>
-                                <th className="px-4 py-3 font-medium">Email</th>
-                                <th className="px-4 py-3 font-medium">Status</th>
-                                <th className="px-4 py-3 font-medium">Joined</th>
-                                <th className="px-4 py-3 font-medium">Last seen</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {members.data.map((member) => (
-                                <tr key={member.id}>
-                                    <td className="px-4 py-3 font-medium">
-                                        <Link href={`/app-splash/members/${member.id}`} className="hover:underline">
-                                            {member.name}
-                                        </Link>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        {member.email}
-                                        {!member.email_verified_at && (
-                                            <Badge variant="outline" className="ml-2">
-                                                Unverified
-                                            </Badge>
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <Badge variant={member.status === 'active' ? 'secondary' : 'destructive'}>
-                                            {member.status.replace('_', ' ')}
-                                        </Badge>
-                                    </td>
-                                    <td className="px-4 py-3 text-muted-foreground">{formatDate(member.created_at)}</td>
-                                    <td className="px-4 py-3 text-muted-foreground">
-                                        {member.last_seen_at ? formatDate(member.last_seen_at) : 'Never'}
-                                    </td>
-                                </tr>
-                            ))}
-                            {members.data.length === 0 && (
-                                <tr>
-                                    <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                                        No members found.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </CardContent>
-            </Card>
-
-            <Pagination page={members} />
         </WorkspaceLayout>
     );
+}
+
+function MemberCell({ member, column }: { member: User; column: string }) {
+    switch (column) {
+        case 'name':
+            return (
+                <Link href={`${url}/${member.id}`} className="font-medium hover:underline">
+                    {member.name}
+                </Link>
+            );
+        case 'email':
+            return (
+                <>
+                    {member.email}
+                    {!member.email_verified_at && (
+                        <Badge variant="outline" className="ml-2">
+                            Unverified
+                        </Badge>
+                    )}
+                </>
+            );
+        case 'phone_number':
+            return member.phone_number ?? '—';
+        case 'status':
+            return (
+                <Badge variant={member.status === 'active' ? 'secondary' : 'destructive'}>
+                    {userStatusLabels[member.status]}
+                </Badge>
+            );
+        case 'last_seen_at':
+            return (
+                <span className="text-muted-foreground">
+                    {member.last_seen_at ? formatDate(member.last_seen_at) : 'Never'}
+                </span>
+            );
+        case 'created_at':
+            return <span className="text-muted-foreground">{formatDate(member.created_at)}</span>;
+        default:
+            return null;
+    }
 }

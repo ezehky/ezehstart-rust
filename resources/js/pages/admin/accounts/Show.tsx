@@ -12,7 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import WorkspaceLayout from '@/layouts/workspace-layout';
-import { covers, type Role, type SharedProps, type User, type UserStatus } from '@/types';
+import { covers, type Role, type SharedProps, type User, userStatusLabels } from '@/types';
 
 interface Profile {
     gender: string | null;
@@ -27,13 +27,6 @@ interface Props {
     roles: Role[];
     activity: ActivityLog[];
 }
-
-const statusLabels: Record<UserStatus, string> = {
-    active: 'Active',
-    suspended: 'Suspended',
-    pending_deletion: 'Deletion scheduled',
-    deleted: 'Deleted',
-};
 
 export default function Show({ account, profile, roles, activity }: Props) {
     const { gates } = usePage<SharedProps>().props.auth;
@@ -87,7 +80,7 @@ export default function Show({ account, profile, roles, activity }: Props) {
                                 <dt className="text-muted-foreground">Status</dt>
                                 <dd>
                                     <Badge variant={account.status === 'active' ? 'secondary' : 'destructive'}>
-                                        {statusLabels[account.status]}
+                                        {userStatusLabels[account.status]}
                                     </Badge>
                                 </dd>
                                 <dt className="text-muted-foreground">Email</dt>

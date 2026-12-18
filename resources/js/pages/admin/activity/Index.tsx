@@ -1,12 +1,17 @@
-import { router } from '@inertiajs/react';
-
 import { formatAction, formatDate, type ActivityLog } from '@/components/activity-list';
+import { DataTable, SearchFilter, SelectFilter, visitListing, type TableState } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
-import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
 import WorkspaceLayout from '@/layouts/workspace-layout';
 import type { Paginated } from '@/types';
+
+type Log = ActivityLog & { user_agent: string | null };
+
+interface Filters {
+    search: string | null;
+    action: string | null;
+    [key: string]: string | null;
+}
 
 const actions = [
     'login',
@@ -21,78 +26,82 @@ const actions = [
     'role_update',
     'role_delete',
     'settings_update',
+    'account_delete_schedule',
+    'account_delete_cancel',
+    'account_delete',
+    'account_anonymize',
+    'account_restore',
+    'account_purge',
+    'impersonation_start',
+    'impersonation_stop',
+    'two_factor_enable',
+    'two_factor_disable',
+    'two_factor_recovery_used',
+    'two_factor_recovery_regenerate',
+    'export',
 ];
 
-export default function Index({ logs, filters }: { logs: Paginated<ActivityLog>; filters: { action: string | null } }) {
+const url = '/app-splash/activity';
+
+export default function Index({ logs, filters, table }: { logs: Paginated<Log>; filters: Filters; table: TableState }) {
+    const set = (key: keyof Filters, value: string | null) => visitListing(url, { ...filters, [key]: value }, table);
+
     return (
         <WorkspaceLayout title="Activity log">
-            <PageHeader
-                title="Activity log"
-                description="Who did what, and from where."
-                actions={
-                    <select
-                        aria-label="Filter by action"
-                        className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs"
-                        value={filters.action ?? ''}
-                        onChange={(event) =>
-                            router.get(
-                                '/app-splash/activity',
-                                event.target.value ? { action: event.target.value } : {},
-                                {
-                                    preserveState: true,
-                                },
-                            )
-                        }
-                    >
-                        <option value="">Every action</option>
-                        {actions.map((action) => (
-                            <option key={action} value={action}>
-                                {formatAction(action)}
-                            </option>
-                        ))}
-                    </select>
+            <PageHeader title="Activity log" description="Who did what, and from where." />
+
+            <DataTable
+                table={table}
+                page={logs}
+                url={url}
+                filters={filters}
+                subject="entries"
+                dateLabel="When"
+                empty="No activity matches."
+                toolbar={
+                    <>
+                        <SearchFilter
+                            value={filters.search}
+                            placeholder="Search descriptions"
+                            onSearch={(value) => set('search', value)}
+                        />
+                        <SelectFilter
+                            label="Action"
+                            value={filters.action}
+                            options={actions.map((action): [string, string] => [action, formatAction(action)])}
+                            onChange={(value) => set('action', value)}
+                        />
+                    </>
                 }
+                activeFilters={[
+                    ...(filters.search ? [{ key: 'search', label: 'Search', value: filters.search }] : []),
+                    ...(filters.action
+                        ? [{ key: 'action', label: 'Action', value: formatAction(filters.action) }]
+                        : []),
+                ]}
+                cell={(log, key) => <LogCell log={log} column={key} />}
             />
-
-            <Card className="py-0">
-                <CardContent className="overflow-x-auto px-0">
-                    <table className="w-full text-sm">
-                        <thead className="border-b text-left text-muted-foreground">
-                            <tr>
-                                <th className="px-4 py-3 font-medium">When</th>
-                                <th className="px-4 py-3 font-medium">Who</th>
-                                <th className="px-4 py-3 font-medium">Action</th>
-                                <th className="px-4 py-3 font-medium">Description</th>
-                                <th className="px-4 py-3 font-medium">IP</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {logs.data.map((log) => (
-                                <tr key={log.id}>
-                                    <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
-                                        {formatDate(log.created_at)}
-                                    </td>
-                                    <td className="px-4 py-3">{log.user?.name ?? '—'}</td>
-                                    <td className="px-4 py-3">
-                                        <Badge variant="secondary">{formatAction(log.action)}</Badge>
-                                    </td>
-                                    <td className="px-4 py-3">{log.description}</td>
-                                    <td className="px-4 py-3 text-muted-foreground">{log.ip_address ?? '—'}</td>
-                                </tr>
-                            ))}
-                            {logs.data.length === 0 && (
-                                <tr>
-                                    <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                                        No activity recorded.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </CardContent>
-            </Card>
-
-            <Pagination page={logs} />
         </WorkspaceLayout>
     );
+}
+
+function LogCell({ log, column }: { log: Log; column: string }) {
+    switch (column) {
+        case 'user':
+            return log.user ? log.user.name : <span className="text-muted-foreground">System</span>;
+        case 'action':
+            return <Badge variant="secondary">{formatAction(log.action)}</Badge>;
+        case 'description':
+            return log.description;
+        case 'origin':
+            return (
+                <span className="text-muted-foreground" title={log.user_agent ?? undefined}>
+                    {log.ip_address ?? '—'}
+                </span>
+            );
+        case 'created_at':
+            return <span className="whitespace-nowrap text-muted-foreground">{formatDate(log.created_at)}</span>;
+        default:
+            return null;
+    }
 }

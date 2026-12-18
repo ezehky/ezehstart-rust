@@ -49,6 +49,7 @@ This kit ports the PHP Ezeh Start starter kit. These rules carry its conventions
 - **Impersonation goes through `actions::impersonation`.** Members only, the real identity kept in the session, both ends logged, one hour at most. A route that changes the account sits behind `not_impersonating`.
 - **Sweeps read their switches on every run** (`src/console/accounts.rs`) and claim each account with a conditional update or a unique insert, so overlapping runs never mail twice. Each takes `--dry-run`.
 - **Two-factor goes through `actions::two_factor`.** Sign-in parks the account in the session and signs nothing in until the second factor passes. Each time step is accepted once, recovery codes are encrypted and shown only in the flash that creates them, and a remembered device keeps only a hash of its token.
+- **Admin listings are `tables::Table`s.** A listing declares its columns once (`Column::new(..).sortable().locked()`), reads `Query<TableState>` for sort and date range, and renders `<DataTable>`. Its export handler reuses the same `listing()` query plus `Selection` and goes through `tables::export`, which logs it. Hidden columns live in each account's `preferences`. Filters and sort stay in the URL, so pagination uses `.with_query_string()`.
 - **UI is shadcn/ui** copied into `resources/js/components/ui`. Pages use `WorkspaceLayout` or `AuthLayout`.
 
 ## Skills

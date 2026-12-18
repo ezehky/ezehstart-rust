@@ -2,11 +2,11 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 import { InputError } from '@/components/field';
+import { formatDate } from '@/components/activity-list';
+import { DataTable, SearchFilter, SelectFilter, visitListing, type TableState } from '@/components/data-table';
 import { PageHeader } from '@/components/page-header';
-import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
@@ -19,12 +19,47 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import WorkspaceLayout from '@/layouts/workspace-layout';
-import { covers, type Paginated, type Role, type SharedProps, type User } from '@/types';
+import {
+    covers,
+    userStatusLabels,
+    type Paginated,
+    type Role,
+    type SharedProps,
+    type User,
+    type UserStatus,
+} from '@/types';
 
 type Admin = User & { roles: Role[] };
 
-export default function Index({ admins, roles }: { admins: Paginated<Admin>; roles: Role[] }) {
+interface Filters {
+    search: string | null;
+    status: UserStatus | null;
+    role: string | null;
+    [key: string]: string | null;
+}
+
+const url = '/app-splash/admins';
+
+export default function Index({
+    admins,
+    roles,
+    filters,
+    stranded,
+    table,
+}: {
+    admins: Paginated<Admin>;
+    roles: Role[];
+    filters: Filters;
+    stranded: number;
+    table: TableState;
+}) {
     const { gates } = usePage<SharedProps>().props.auth;
+    const canManage = covers(gates['users.admins'], 'modify');
+    const set = (key: keyof Filters, value: string | null) => visitListing(url, { ...filters, [key]: value }, table);
+    const roleOptions: [string, string][] = [
+        ['none', 'No live role'],
+        ...roles.map((role): [string, string] => [String(role.id), role.name]),
+    ];
 
     return (
         <WorkspaceLayout title="Administrators">
@@ -33,35 +68,121 @@ export default function Index({ admins, roles }: { admins: Paginated<Admin>; rol
                 description="Accounts that sign in to this workspace, and the roles they hold."
             />
 
-            <Card className="py-0">
-                <CardContent className="divide-y px-0">
-                    {admins.data.map((admin) => (
-                        <div key={admin.id} className="flex flex-wrap items-center gap-3 px-4 py-4">
-                            <div className="grid flex-1">
-                                <Link href={`/app-splash/admins/${admin.id}`} className="font-medium hover:underline">
-                                    {admin.name}
-                                </Link>
-                                <span className="text-sm text-muted-foreground">{admin.email}</span>
-                            </div>
-                            <div className="flex flex-wrap gap-1">
-                                {admin.roles.length === 0 && (
-                                    <span className="text-sm text-muted-foreground">No roles</span>
-                                )}
-                                {admin.roles.map((role) => (
-                                    <Badge key={role.id} variant="secondary">
-                                        {role.name}
-                                    </Badge>
-                                ))}
-                            </div>
-                            {covers(gates['users.admins'], 'modify') && <ManageRoles admin={admin} roles={roles} />}
-                        </div>
-                    ))}
-                </CardContent>
-            </Card>
+            {stranded > 0 && filters.role !== 'none' && (
+                <div role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+                    {stranded} administrator{stranded === 1 ? ' has' : 's have'} no live role, so they sign in to an
+                    empty workspace.{' '}
+                    <button
+                        type="button"
+                        className="font-medium underline underline-offset-4"
+                        onClick={() => set('role', 'none')}
+                    >
+                        Show them
+                    </button>
+                </div>
+            )}
 
-            <Pagination page={admins} />
+            <DataTable
+                table={table}
+                page={admins}
+                url={url}
+                filters={filters}
+                subject="administrators"
+                dateLabel="Added"
+                empty="No administrators match."
+                toolbar={
+                    <>
+                        <SearchFilter
+                            value={filters.search}
+                            placeholder="Search name or email"
+                            onSearch={(value) => set('search', value)}
+                        />
+                        <SelectFilter
+                            label="Role"
+                            value={filters.role}
+                            options={roleOptions}
+                            onChange={(value) => set('role', value)}
+                        />
+                        <SelectFilter
+                            label="Status"
+                            value={filters.status}
+                            options={Object.entries(userStatusLabels)}
+                            onChange={(value) => set('status', value)}
+                        />
+                    </>
+                }
+                activeFilters={[
+                    ...(filters.search ? [{ key: 'search', label: 'Search', value: filters.search }] : []),
+                    ...(filters.role
+                        ? [
+                              {
+                                  key: 'role',
+                                  label: 'Role',
+                                  value: roleOptions.find(([value]) => value === filters.role)?.[1] ?? filters.role,
+                              },
+                          ]
+                        : []),
+                    ...(filters.status
+                        ? [{ key: 'status', label: 'Status', value: userStatusLabels[filters.status] }]
+                        : []),
+                ]}
+                cell={(admin, key) => <AdminCell admin={admin} column={key} roles={roles} canManage={canManage} />}
+            />
         </WorkspaceLayout>
     );
+}
+
+function AdminCell({
+    admin,
+    column,
+    roles,
+    canManage,
+}: {
+    admin: Admin;
+    column: string;
+    roles: Role[];
+    canManage: boolean;
+}) {
+    switch (column) {
+        case 'name':
+            return (
+                <Link href={`${url}/${admin.id}`} className="font-medium hover:underline">
+                    {admin.name}
+                </Link>
+            );
+        case 'email':
+            return admin.email;
+        case 'phone_number':
+            return admin.phone_number ?? '—';
+        case 'roles':
+            return (
+                <div className="flex flex-wrap items-center gap-1">
+                    {admin.roles.length === 0 && <span className="text-muted-foreground">No roles</span>}
+                    {admin.roles.map((role) => (
+                        <Badge key={role.id} variant={role.is_active ? 'secondary' : 'outline'}>
+                            {role.name}
+                        </Badge>
+                    ))}
+                    {canManage && <ManageRoles admin={admin} roles={roles} />}
+                </div>
+            );
+        case 'status':
+            return (
+                <Badge variant={admin.status === 'active' ? 'secondary' : 'destructive'}>
+                    {userStatusLabels[admin.status]}
+                </Badge>
+            );
+        case 'last_seen_at':
+            return (
+                <span className="text-muted-foreground">
+                    {admin.last_seen_at ? formatDate(admin.last_seen_at) : 'Never'}
+                </span>
+            );
+        case 'created_at':
+            return <span className="text-muted-foreground">{formatDate(admin.created_at)}</span>;
+        default:
+            return null;
+    }
 }
 
 function ManageRoles({ admin, roles }: { admin: Admin; roles: Role[] }) {
@@ -94,8 +215,8 @@ function ManageRoles({ admin, roles }: { admin: Admin; roles: Role[] }) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                    Manage roles
+                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs">
+                    Manage
                 </Button>
             </DialogTrigger>
             <DialogContent>

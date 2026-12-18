@@ -8,3 +8,4 @@ pub mod impersonations;
 pub mod members;
 pub mod roles;
 pub mod site_settings;
+pub mod table_columns;

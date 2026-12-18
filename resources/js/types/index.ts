@@ -4,6 +4,13 @@ export type GateMap = Record<string, GateAccess>;
 
 export type UserStatus = 'active' | 'suspended' | 'pending_deletion' | 'deleted';
 
+export const userStatusLabels: Record<UserStatus, string> = {
+    active: 'Active',
+    suspended: 'Suspended',
+    pending_deletion: 'Deletion scheduled',
+    deleted: 'Deleted',
+};
+
 export interface User {
     id: number;
     name: string;

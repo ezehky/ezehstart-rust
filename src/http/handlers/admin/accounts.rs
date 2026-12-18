@@ -104,3 +104,17 @@ fn snapshot(user: &User) -> serde_json::Value {
         "status": user.status,
     })
 }
+
+/// A trimmed search term, or `None` for a blank box.
+pub fn search_term(search: Option<&str>) -> Option<&str> {
+    search.map(str::trim).filter(|search| !search.is_empty())
+}
+
+pub fn status_label(status: UserStatus) -> &'static str {
+    match status {
+        UserStatus::Active => "Active",
+        UserStatus::Suspended => "Suspended",
+        UserStatus::PendingDeletion => "Deletion scheduled",
+        UserStatus::Deleted => "Deleted",
+    }
+}

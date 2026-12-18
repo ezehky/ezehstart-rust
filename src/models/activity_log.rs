@@ -33,6 +33,7 @@ pub enum ActivityAction {
     TwoFactorDisable,
     TwoFactorRecoveryUsed,
     TwoFactorRecoveryRegenerate,
+    Export,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.
