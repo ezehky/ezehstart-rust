@@ -30,9 +30,20 @@ async fn snapshot_of(transaction: &Transaction) -> laravel::Result<(i64, i64)> {
 async fn a_balance_counts_only_confirmed_rows_on_the_wallet(_app: Application) -> laravel::Result<()> {
     let member = User::factory().create().await?;
 
-    let deposit = ledger::record(&NewTransaction::credit(member.id, TransactionGroup::Deposit, 10_000, "Top-up")).await?;
-    let purchase =
-        ledger::record(&NewTransaction::debit(member.id, TransactionGroup::Purchase, 3_000, "Order #1")).await?;
+    let deposit = ledger::record(&NewTransaction::credit(
+        member.id,
+        TransactionGroup::Deposit,
+        10_000,
+        "Top-up",
+    ))
+    .await?;
+    let purchase = ledger::record(&NewTransaction::debit(
+        member.id,
+        TransactionGroup::Purchase,
+        3_000,
+        "Order #1",
+    ))
+    .await?;
     ledger::record(&NewTransaction {
         status: TransactionStatus::Queued,
         ..NewTransaction::credit(member.id, TransactionGroup::Deposit, 50_000, "Bank transfer")
@@ -148,8 +159,20 @@ async fn an_adjustment_is_logged_and_never_overdraws(app: Application) -> larave
 async fn a_member_sees_only_their_own_statement(app: Application) -> laravel::Result<()> {
     let member = User::factory().create().await?;
     let other = User::factory().create().await?;
-    ledger::record(&NewTransaction::credit(member.id, TransactionGroup::Deposit, 2_000, "Mine")).await?;
-    ledger::record(&NewTransaction::credit(other.id, TransactionGroup::Deposit, 9_000, "Theirs")).await?;
+    ledger::record(&NewTransaction::credit(
+        member.id,
+        TransactionGroup::Deposit,
+        2_000,
+        "Mine",
+    ))
+    .await?;
+    ledger::record(&NewTransaction::credit(
+        other.id,
+        TransactionGroup::Deposit,
+        9_000,
+        "Theirs",
+    ))
+    .await?;
 
     app.get("/app/transactions")
         .acting_as(&member)
@@ -217,7 +240,7 @@ async fn a_new_default_rebases_every_rate(app: Application) -> laravel::Result<(
     assert!(!naira.fresh().await?.unwrap().is_default);
     assert_eq!(member.fresh().await?.unwrap().currency_id, None);
 
-    app.delete(&format!("/app-splash/currencies/{}", dollar.id))
+    app.delete(format!("/app-splash/currencies/{}", dollar.id))
         .acting_as(&owner)
         .await
         .assert_invalid(&["currency"]);
@@ -250,6 +273,7 @@ async fn a_member_picks_a_display_currency(app: Application) -> laravel::Result<
         code: "ZAR",
         symbol: "R",
         rate: 1_200_000,
+        is_active: false,
     })
     .await?;
     let member = User::factory().create().await?;
@@ -259,7 +283,8 @@ async fn a_member_picks_a_display_currency(app: Application) -> laravel::Result<
         .json(json!({ "currency_id": dollar.id }))
         .await
         .assert_redirect();
-    assert_eq!(member.fresh().await?.unwrap().currency_id, Some(dollar.id));
+    let member = member.fresh().await?.unwrap();
+    assert_eq!(member.currency_id, Some(dollar.id));
 
     app.get("/app/transactions")
         .acting_as(&member)
@@ -287,7 +312,13 @@ async fn a_member_picks_a_display_currency(app: Application) -> laravel::Result<
 #[laravel::test]
 async fn an_account_with_ledger_rows_is_never_pruned(app: Application) -> laravel::Result<()> {
     let unverified = User::factory().unverified().create().await?;
-    ledger::record(&NewTransaction::credit(unverified.id, TransactionGroup::Deposit, 100, "Top-up")).await?;
+    ledger::record(&NewTransaction::credit(
+        unverified.id,
+        TransactionGroup::Deposit,
+        100,
+        "Top-up",
+    ))
+    .await?;
 
     app.travel(10.days());
     app.command("account:prune-unverified").await.assert_successful();

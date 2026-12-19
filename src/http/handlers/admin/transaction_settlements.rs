@@ -21,6 +21,10 @@ pub async fn store(
 
     Ok(Redirect::back().with(
         "status",
-        format!("Transaction {} is now {}.", settled.reference, settled.status.label().to_lowercase()),
+        format!(
+            "Transaction {} is now {}.",
+            settled.reference,
+            settled.status.label().to_lowercase()
+        ),
     ))
 }

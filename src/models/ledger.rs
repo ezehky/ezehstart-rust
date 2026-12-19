@@ -218,7 +218,11 @@ impl Transaction {
     pub fn signed_amount(&self) -> i64 {
         let amount = self.amount as i64;
 
-        if self.transaction_type == TransactionType::Debit { -amount } else { amount }
+        if self.transaction_type == TransactionType::Debit {
+            -amount
+        } else {
+            amount
+        }
     }
 }
 

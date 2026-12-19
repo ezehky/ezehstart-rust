@@ -2,7 +2,7 @@ use laravel::db::seeder;
 use laravel::model::create;
 
 use crate::actions::{blog, currencies};
-use crate::models::{Currency, GateAccess, RATE_SCALE, GateMap, Role, User, UserType, full_gates};
+use crate::models::{Currency, GateAccess, GateMap, RATE_SCALE, Role, User, UserType, full_gates};
 
 /// The roles and the first administrator. Matches on natural keys, so running it again
 /// refreshes rather than doubles.

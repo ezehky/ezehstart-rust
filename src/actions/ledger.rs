@@ -3,8 +3,8 @@
 use laravel::db::{self, Json};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::invalid;
 use laravel::str;
+use laravel::validation::invalid;
 use serde_json::Value;
 
 use crate::models::{
@@ -161,7 +161,11 @@ pub async fn settle(
     })
     .await?;
 
-    let verb = if status == TransactionStatus::Confirmed { "Confirmed" } else { "Rejected" };
+    let verb = if status == TransactionStatus::Confirmed {
+        "Confirmed"
+    } else {
+        "Rejected"
+    };
     let note = note.map(|note| note.trim()).filter(|note| !note.is_empty());
     let description = match note {
         Some(note) => format!("{verb} transaction {}: {note}", settled.reference),
@@ -207,7 +211,11 @@ pub async fn adjust(
         ActivityAction::TransactionCreate,
         format!(
             "Recorded a {} adjustment {} for {}: {reason}",
-            if transaction_type == TransactionType::Credit { "credit" } else { "debit" },
+            if transaction_type == TransactionType::Credit {
+                "credit"
+            } else {
+                "debit"
+            },
             transaction.reference,
             member.email,
         ),

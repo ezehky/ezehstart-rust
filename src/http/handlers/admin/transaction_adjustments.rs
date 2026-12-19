@@ -29,7 +29,15 @@ pub async fn store(Authenticated(admin): Authenticated<User>, request: Request) 
         invalid!(amount => "Enter an amount above zero, with at most two decimal places.");
     };
 
-    let transaction = ledger::adjust(&admin, &member, form.transaction_type, amount, form.reason.trim(), &request).await?;
+    let transaction = ledger::adjust(
+        &admin,
+        &member,
+        form.transaction_type,
+        amount,
+        form.reason.trim(),
+        &request,
+    )
+    .await?;
 
     Ok(Redirect::back().with("status", format!("Recorded adjustment {}.", transaction.reference)))
 }

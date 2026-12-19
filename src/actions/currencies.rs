@@ -62,7 +62,9 @@ pub async fn set_for_user(user: &mut User, currency: Option<&Currency>) -> larav
         invalid!(currency_id => "That currency isn't available.");
     }
 
-    let currency_id = currency.filter(|currency| !currency.is_default).map(|currency| currency.id);
+    let currency_id = currency
+        .filter(|currency| !currency.is_default)
+        .map(|currency| currency.id);
 
     update!(user { currency_id }).await?;
 

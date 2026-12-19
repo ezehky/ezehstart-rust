@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::actions::ledger::{self, money};
 use crate::actions::currencies;
+use crate::actions::ledger::{self, money};
 use crate::models::{Transaction, TransactionGroup, TransactionStatus, User};
 use crate::tables::{self, Column, ExportOptions, Selection, Table, TableState};
 
@@ -114,10 +114,7 @@ fn listing(user: &User, filters: &Filters) -> Builder<Transaction> {
 }
 
 fn balance_after(transaction: &Transaction) -> Option<i64> {
-    transaction
-        .balance
-        .try_loaded()
-        .map(|balance| balance.balance_after)
+    transaction.balance.try_loaded().map(|balance| balance.balance_after)
 }
 
 fn row(transaction: &Transaction) -> Value {

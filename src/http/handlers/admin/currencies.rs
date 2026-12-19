@@ -52,12 +52,15 @@ pub async fn store(Authenticated(admin): Authenticated<User>, request: Request) 
     })
     .await?;
 
-    ActivityLog::entry(ActivityAction::CurrencyCreate, format!("Added the currency {}.", currency.code))
-        .by(&admin)
-        .on("currency", currency.id)
-        .from(&request)
-        .save()
-        .await?;
+    ActivityLog::entry(
+        ActivityAction::CurrencyCreate,
+        format!("Added the currency {}.", currency.code),
+    )
+    .by(&admin)
+    .on("currency", currency.id)
+    .from(&request)
+    .save()
+    .await?;
 
     Ok(Redirect::back().with("status", "The currency has been saved."))
 }
@@ -71,7 +74,11 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     let form = request.validate::<CurrencyForm>().await?;
     let code = checked_code(&form.code, Some(currency.id)).await?;
-    let rate = if currency.is_default { RATE_SCALE } else { checked_rate(&form.rate)? };
+    let rate = if currency.is_default {
+        RATE_SCALE
+    } else {
+        checked_rate(&form.rate)?
+    };
     let is_active = currency.is_default || form.is_active;
     let original = row(&currency);
 
@@ -85,13 +92,16 @@ pub async fn update(
     })
     .await?;
 
-    ActivityLog::entry(ActivityAction::CurrencyUpdate, format!("Updated the currency {}.", currency.code))
-        .by(&admin)
-        .on("currency", currency.id)
-        .changes(original, row(&currency))
-        .from(&request)
-        .save()
-        .await?;
+    ActivityLog::entry(
+        ActivityAction::CurrencyUpdate,
+        format!("Updated the currency {}.", currency.code),
+    )
+    .by(&admin)
+    .on("currency", currency.id)
+    .changes(original, row(&currency))
+    .from(&request)
+    .save()
+    .await?;
 
     Ok(Redirect::back().with("status", "The currency has been saved."))
 }

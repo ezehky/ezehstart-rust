@@ -94,7 +94,11 @@ async fn the_seeder_creates_a_full_access_administrator(app: Application) -> lar
     assert!(admin.can_access("users.roles", GateAccess::Full).await?);
     // Super Admin, and the Author role the blog holds to its own posts...
     app.assert_database_count("roles", 2).await;
-    assert!(Role::first_where(Role::slug.eq(app::actions::blog::AUTHOR_ROLE)).await?.is_some());
+    assert!(
+        Role::first_where(Role::slug.eq(app::actions::blog::AUTHOR_ROLE))
+            .await?
+            .is_some()
+    );
 
     Ok(())
 }

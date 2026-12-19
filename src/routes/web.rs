@@ -366,7 +366,10 @@ fn admin_routes(route: &mut Router) {
         .get("/transactions/export", admin::transactions::export)
         .middleware(gate("finance.transactions", View));
     route
-        .post("/transactions/{transaction}/settlement", admin::transaction_settlements::store)
+        .post(
+            "/transactions/{transaction}/settlement",
+            admin::transaction_settlements::store,
+        )
         .middleware(gate("finance.transactions", Modify));
     route
         .post("/transaction-adjustments", admin::transaction_adjustments::store)

@@ -8,8 +8,8 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    ActivityLog, GateAccess, GateMap, Image, PasswordHistory, Role, Transaction, UserConsent, UserDeletionReminder, UserProfile,
-    UserTwoFactor, Video,
+    ActivityLog, GateAccess, GateMap, Image, PasswordHistory, Role, Transaction, UserConsent, UserDeletionReminder,
+    UserProfile, UserTwoFactor, Video,
 };
 
 /// Which workspace an account signs in to. Fixed in code because a workspace is: a new one
