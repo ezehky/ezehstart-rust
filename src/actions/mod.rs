@@ -14,6 +14,8 @@ pub mod payments;
 pub mod policies;
 pub mod refunds;
 pub mod rich_text;
+pub mod subscription_plans;
+pub mod subscriptions;
 pub mod two_factor;
 pub mod video_library;
 

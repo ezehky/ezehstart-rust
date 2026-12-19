@@ -8,6 +8,7 @@ mod payment;
 mod policy;
 mod role;
 mod site_setting;
+mod subscription;
 mod user;
 mod video;
 
@@ -30,6 +31,10 @@ pub use role::{ADMIN_GATES, GateAccess, GateMap, Role, RoleFactory, full_gates};
 pub use site_setting::{
     Accounts, ContactLocation, EmailSettings, FeeTerms, General, Payments, Security, Site, SiteConfig, SiteSetting,
     Storage, Uploads, map_embed_url,
+};
+pub use subscription::{
+    Subscription, SubscriptionFeature, SubscriptionInterval, SubscriptionPlan, SubscriptionPlanFactory,
+    SubscriptionPlanFeature, SubscriptionPlanPrice, SubscriptionPlanVendor, SubscriptionStatus,
 };
 pub use user::{Preferences, User, UserFactory, UserStatus, UserType};
 pub use video::{Video, VideoFactory, VideoFolder, VideoFolderFactory, VideoProvider, VideoUsage};

@@ -2,6 +2,7 @@ mod accounts;
 mod blog;
 mod inspire;
 mod payments;
+mod subscriptions;
 
 use laravel::schedule::{self, Schedule};
 
@@ -33,4 +34,5 @@ fn schedule(schedule: &mut Schedule) {
         .command("payments:reconcile")
         .every_ten_minutes()
         .without_overlapping();
+    schedule.command("subscriptions:sync").hourly().without_overlapping();
 }

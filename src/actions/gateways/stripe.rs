@@ -4,13 +4,14 @@
 
 use laravel::http::client::{self, PendingRequest};
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use serde_json::Value;
 
 use super::{
-    Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, Verification, body_key, error_message, keys, text,
-    unreachable,
+    Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubscriptionEvent, SubscriptionEventKind,
+    SubscriptionState, SyncedPlan, Verification, body_key, error_message, keys, text, unreachable,
 };
-use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
+use crate::models::{PaymentVendor, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
 const BASE_URL: &str = "https://api.stripe.com/v1";
 const SIGNATURE_TOLERANCE_SECONDS: i64 = 300;
@@ -60,29 +61,42 @@ pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
         .timestamp()
         .as_second();
 
-    let form = [
-        ("mode", "payment".to_owned()),
+    let mut form = vec![
         ("client_reference_id", checkout.reference.to_owned()),
         ("customer_email", checkout.email.to_owned()),
         ("success_url", checkout.callback_url.clone()),
         ("cancel_url", checkout.cancel_url.clone()),
         ("expires_at", expires_at.to_string()),
         ("line_items[0][quantity]", "1".to_owned()),
-        ("line_items[0][price_data][currency]", checkout.currency.to_lowercase()),
-        (
-            "line_items[0][price_data][unit_amount]",
-            to_stripe(checkout.amount, checkout.currency).to_string(),
-        ),
-        (
-            "line_items[0][price_data][product_data][name]",
-            checkout.description.to_owned(),
-        ),
         ("metadata[transaction_reference]", checkout.reference.to_owned()),
-        (
-            "payment_intent_data[metadata][transaction_reference]",
-            checkout.reference.to_owned(),
-        ),
     ];
+
+    match checkout.plan {
+        Some(price) => form.extend([
+            ("mode", "subscription".to_owned()),
+            ("line_items[0][price]", price.to_owned()),
+            (
+                "subscription_data[metadata][transaction_reference]",
+                checkout.reference.to_owned(),
+            ),
+        ]),
+        None => form.extend([
+            ("mode", "payment".to_owned()),
+            ("line_items[0][price_data][currency]", checkout.currency.to_lowercase()),
+            (
+                "line_items[0][price_data][unit_amount]",
+                to_stripe(checkout.amount, checkout.currency).to_string(),
+            ),
+            (
+                "line_items[0][price_data][product_data][name]",
+                checkout.description.to_owned(),
+            ),
+            (
+                "payment_intent_data[metadata][transaction_reference]",
+                checkout.reference.to_owned(),
+            ),
+        ]),
+    }
 
     let data = send(api().post("/checkout/sessions").form(form)).await?;
 
@@ -114,10 +128,7 @@ pub async fn verify(session_id: Option<&str>) -> Outcome<Verification> {
         _ => TransactionStatus::Processing,
     };
     // The payment intent is what a refund is issued against...
-    let intent = match &data["payment_intent"] {
-        Value::Object(intent) => intent.get("id").and_then(text),
-        other => text(other),
-    };
+    let intent = id_of(&data["payment_intent"]);
 
     Ok(Verification {
         status,
@@ -128,6 +139,8 @@ pub async fn verify(session_id: Option<&str>) -> Outcome<Verification> {
         payment_id: intent,
         channel: text(&data["payment_method_types"][0]),
         message: None,
+        subscription_id: id_of(&data["subscription"]),
+        customer_id: id_of(&data["customer"]),
         raw: data,
     })
 }
@@ -227,6 +240,8 @@ pub fn parse_webhook(body: &[u8], payload: &Value) -> ParsedWebhook {
             WebhookTopic::Charge
         } else if kind == "charge.refunded" || kind.starts_with("refund.") || kind.starts_with("charge.refund.") {
             WebhookTopic::Refund
+        } else if kind.starts_with("invoice.") || kind.starts_with("customer.subscription.") {
+            WebhookTopic::Subscription
         } else {
             WebhookTopic::Other
         },
@@ -234,4 +249,152 @@ pub fn parse_webhook(body: &[u8], payload: &Value) -> ParsedWebhook {
             .or_else(|| text(&object["metadata"]["transaction_reference"]))
             .or_else(|| text(&object["payment_intent"])),
     }
+}
+
+/// Stripe sends a related object either expanded or as its bare id.
+fn id_of(value: &Value) -> Option<String> {
+    match value {
+        Value::Object(object) => object.get("id").and_then(text),
+        other => text(other),
+    }
+}
+
+fn date(value: &Value) -> Option<Timestamp> {
+    value.as_i64().and_then(|seconds| Timestamp::from_second(seconds).ok())
+}
+
+/// Stripe prices can't be edited, so a changed price is always a new one on the same product.
+pub async fn sync_plan(plan: &PlanSync<'_>) -> Outcome<SyncedPlan> {
+    let product_id = match plan.product_id {
+        Some(product_id) => product_id.to_owned(),
+        None => {
+            let product = send(api().post("/products").form([
+                ("name", plan.name.to_owned()),
+                ("metadata[subscription_plan_id]", plan.plan_id.to_string()),
+            ]))
+            .await?;
+
+            text(&product["id"]).ok_or("Stripe did not return a product id.")?
+        }
+    };
+
+    let (unit, count) = plan.interval.unit_and_count();
+    let price = send(api().post("/prices").form([
+        ("product", product_id.clone()),
+        ("currency", plan.currency.to_lowercase()),
+        ("unit_amount", to_stripe(plan.amount, plan.currency).to_string()),
+        ("recurring[interval]", unit.to_owned()),
+        ("recurring[interval_count]", count.to_string()),
+        ("metadata[subscription_plan_id]", plan.plan_id.to_string()),
+        ("metadata[subscription_plan_price_id]", plan.price_id.to_string()),
+    ]))
+    .await?;
+
+    Ok(SyncedPlan {
+        vendor_plan_id: text(&price["id"]).ok_or("Stripe did not return a price id.")?,
+        vendor_product_id: Some(product_id),
+    })
+}
+
+const NO_ID_YET: &str = "Stripe has not reported a subscription id for this yet.";
+
+pub async fn fetch_subscription(id: Option<&str>) -> Outcome<SubscriptionState> {
+    let Some(id) = id else {
+        return Err(NO_ID_YET.into());
+    };
+
+    let data = send(api().get("/subscriptions/{id}").url_parameters([("id", id)])).await?;
+    let cancel_at_period_end = data["cancel_at_period_end"].as_bool().unwrap_or(false);
+    // Newer API versions moved the period onto the subscription item...
+    let period_end =
+        date(&data["current_period_end"]).or_else(|| date(&data["items"]["data"][0]["current_period_end"]));
+
+    Ok(SubscriptionState {
+        status: match data["status"].as_str().unwrap_or_default() {
+            "active" | "trialing" if cancel_at_period_end => SubscriptionStatus::Cancelled,
+            "active" | "trialing" => SubscriptionStatus::Active,
+            "past_due" | "unpaid" => SubscriptionStatus::PastDue,
+            "canceled" | "incomplete_expired" => SubscriptionStatus::Expired,
+            _ => SubscriptionStatus::Pending,
+        },
+        vendor_subscription_id: text(&data["id"]),
+        period_ends_at: period_end,
+        cancel_at_period_end,
+        token: None,
+    })
+}
+
+pub async fn set_cancel_at_period_end(id: &str, cancel: bool) -> Outcome<()> {
+    send(
+        api()
+            .post("/subscriptions/{id}")
+            .url_parameters([("id", id)])
+            .form([("cancel_at_period_end", cancel.to_string())]),
+    )
+    .await
+    .map(|_| ())
+}
+
+pub fn parse_subscription_event(event_name: &str, payload: &Value) -> Option<SubscriptionEvent> {
+    let object = &payload["data"]["object"];
+    let subscription_id = id_of(&object["subscription"])
+        .or_else(|| text(&object["parent"]["subscription_details"]["subscription"]))
+        .or_else(|| {
+            event_name
+                .starts_with("customer.subscription.")
+                .then(|| text(&object["id"]))
+                .flatten()
+        });
+    let event = |kind| SubscriptionEvent {
+        kind,
+        vendor_subscription_id: subscription_id.clone(),
+        customer_email: text(&object["customer_email"]),
+        vendor_plan_id: None,
+        payment_id: None,
+        period_ends_at: None,
+        token: None,
+    };
+
+    match event_name {
+        // The first invoice is the checkout itself, already settled through the session...
+        "invoice.paid" if object["billing_reason"].as_str() == Some("subscription_create") => None,
+        "invoice.paid" => Some(SubscriptionEvent {
+            payment_id: text(&object["id"]),
+            period_ends_at: date(&object["lines"]["data"][0]["period"]["end"]),
+            ..event(SubscriptionEventKind::Renewed)
+        }),
+        "invoice.payment_failed" => Some(event(SubscriptionEventKind::PaymentFailed)),
+        "customer.subscription.created"
+        | "customer.subscription.updated"
+        | "customer.subscription.deleted"
+        | "customer.subscription.paused"
+        | "customer.subscription.resumed" => Some(SubscriptionEvent {
+            customer_email: None,
+            ..event(SubscriptionEventKind::Changed)
+        }),
+        _ => None,
+    }
+}
+
+pub async fn verify_invoice(invoice_id: &str) -> Outcome<Verification> {
+    let data = send(api().get("/invoices/{id}").url_parameters([("id", invoice_id)])).await?;
+    let currency = data["currency"].as_str().unwrap_or_default().to_uppercase();
+
+    Ok(Verification {
+        status: match data["status"].as_str().unwrap_or_default() {
+            "paid" => TransactionStatus::Confirmed,
+            "void" | "uncollectible" => TransactionStatus::Failed,
+            _ => TransactionStatus::Processing,
+        },
+        amount: data["amount_paid"]
+            .as_u64()
+            .map(|amount| from_stripe(amount, &currency)),
+        currency: (!currency.is_empty()).then_some(currency),
+        payment_id: text(&data["id"]),
+        channel: Some("card".to_owned()),
+        message: None,
+        subscription_id: id_of(&data["subscription"]),
+        customer_id: id_of(&data["customer"]),
+        raw: data,
+    })
 }

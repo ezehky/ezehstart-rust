@@ -36,3 +36,36 @@ pub struct RefundFailed {
     pub transaction_id: u64,
     pub reason: Option<String>,
 }
+
+/// Subscription lifecycle events, each carrying the subscription's id. A project listens to
+/// these to grant or take away what a plan gives, beyond the feature checks.
+#[derive(Event)]
+pub struct SubscriptionStarted {
+    pub subscription_id: u64,
+}
+
+#[derive(Event)]
+pub struct SubscriptionRenewed {
+    pub subscription_id: u64,
+    pub transaction_id: u64,
+}
+
+#[derive(Event)]
+pub struct SubscriptionPaymentFailed {
+    pub subscription_id: u64,
+}
+
+#[derive(Event)]
+pub struct SubscriptionCancelled {
+    pub subscription_id: u64,
+}
+
+#[derive(Event)]
+pub struct SubscriptionResumed {
+    pub subscription_id: u64,
+}
+
+#[derive(Event)]
+pub struct SubscriptionEnded {
+    pub subscription_id: u64,
+}

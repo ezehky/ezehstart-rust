@@ -3,13 +3,14 @@
 //! an HMAC-SHA512 of the raw body, keyed with the secret key itself.
 
 use laravel::http::client::{self, PendingRequest};
+use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use super::{
-    Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, Verification, body_key, error_message, keys, text,
-    unreachable,
+    Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubscriptionEvent, SubscriptionEventKind,
+    SubscriptionLookup, SubscriptionState, SyncedPlan, Verification, body_key, error_message, keys, text, unreachable,
 };
-use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
+use crate::models::{PaymentVendor, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
 const BASE_URL: &str = "https://api.paystack.co";
 
@@ -34,7 +35,7 @@ async fn send(request: PendingRequest) -> Outcome<Value> {
 }
 
 pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
-    let data = send(api().post("/transaction/initialize").json(json!({
+    let mut body = json!({
         "email": checkout.email,
         "amount": checkout.amount,
         "currency": checkout.currency,
@@ -44,8 +45,13 @@ pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
             "transaction_reference": checkout.reference,
             "cancel_action": checkout.cancel_url,
         },
-    })))
-    .await?;
+    });
+    // With a plan on it, Paystack starts the subscription itself once the charge succeeds...
+    if let Some(plan) = checkout.plan {
+        body["plan"] = json!(plan);
+    }
+
+    let data = send(api().post("/transaction/initialize").json(body)).await?;
 
     match data["authorization_url"].as_str() {
         Some(url) if !url.is_empty() => Ok(Opened {
@@ -81,6 +87,10 @@ pub async fn verify(reference: &str) -> Outcome<Verification> {
         payment_id: text(&data["id"]),
         channel: text(&data["channel"]),
         message: text(&data["gateway_response"]),
+        // Paystack starts the subscription after the charge, so there's no id for it yet:
+        // the customer is what finds it afterwards...
+        subscription_id: None,
+        customer_id: text(&data["customer"]["id"]),
         raw: data,
     })
 }
@@ -140,9 +150,132 @@ pub fn parse_webhook(body: &[u8], payload: &Value) -> ParsedWebhook {
             WebhookTopic::Charge
         } else if event.starts_with("refund.") {
             WebhookTopic::Refund
+        } else if event.starts_with("subscription.") || event.starts_with("invoice.") {
+            WebhookTopic::Subscription
         } else {
             WebhookTopic::Other
         },
         reference: text(&payload["data"]["reference"]).or_else(|| text(&payload["data"]["transaction_reference"])),
+    }
+}
+
+pub async fn sync_plan(plan: &PlanSync<'_>) -> Outcome<SyncedPlan> {
+    let description: String = plan.description.chars().take(200).collect();
+    let data = send(api().post("/plan").json(json!({
+        "name": plan.name,
+        "amount": plan.amount,
+        "interval": plan.interval.key(),
+        "currency": plan.currency,
+        "description": description,
+    })))
+    .await?;
+
+    match text(&data["plan_code"]) {
+        Some(code) => Ok(SyncedPlan {
+            vendor_plan_id: code,
+            vendor_product_id: None,
+        }),
+        None => Err("Paystack did not return a plan code.".into()),
+    }
+}
+
+fn subscription_status(status: &str) -> SubscriptionStatus {
+    match status {
+        "active" => SubscriptionStatus::Active,
+        "non-renewing" => SubscriptionStatus::Cancelled,
+        "attention" => SubscriptionStatus::PastDue,
+        "cancelled" | "complete" | "completed" => SubscriptionStatus::Expired,
+        _ => SubscriptionStatus::Pending,
+    }
+}
+
+fn date(value: &Value) -> Option<Timestamp> {
+    value.as_str().and_then(|value| value.parse().ok())
+}
+
+pub async fn fetch_subscription(lookup: &SubscriptionLookup<'_>) -> Outcome<SubscriptionState> {
+    let data = match lookup.vendor_subscription_id {
+        Some(code) => send(api().get("/subscription/{code}").url_parameters([("code", code)])).await?,
+        None => subscription_for_customer(lookup).await?,
+    };
+    let status = data["status"].as_str().unwrap_or_default();
+
+    Ok(SubscriptionState {
+        status: subscription_status(status),
+        vendor_subscription_id: text(&data["subscription_code"]),
+        period_ends_at: date(&data["next_payment_date"]),
+        cancel_at_period_end: status == "non-renewing",
+        token: text(&data["email_token"]),
+    })
+}
+
+/// The newest subscription the customer holds on the plan they signed up to.
+async fn subscription_for_customer(lookup: &SubscriptionLookup<'_>) -> Outcome<Value> {
+    let (Some(customer), Some(plan)) = (lookup.customer_id, lookup.vendor_plan_id) else {
+        return Err("Paystack has no subscription for this customer and plan yet.".into());
+    };
+
+    let data = send(
+        api()
+            .get("/subscription")
+            .query([("customer", customer), ("perPage", "50")]),
+    )
+    .await?;
+
+    data.as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["plan"]["plan_code"].as_str() == Some(plan))
+        .max_by_key(|row| row["createdAt"].as_str().unwrap_or_default().to_owned())
+        .cloned()
+        .ok_or_else(|| "Paystack has no subscription for this customer and plan yet.".into())
+}
+
+/// Disable stops the renewals and enable switches them back on; both take the subscription
+/// code and the email token.
+pub async fn toggle_subscription(code: &str, token: Option<&str>, enable: bool) -> Outcome<()> {
+    let Some(token) = token else {
+        return Err("Paystack has not given this subscription's token yet. Refresh it and try again.".into());
+    };
+    let path = if enable {
+        "/subscription/enable"
+    } else {
+        "/subscription/disable"
+    };
+
+    send(api().post(path).json(json!({ "code": code, "token": token })))
+        .await
+        .map(|_| ())
+}
+
+pub fn parse_subscription_event(event_name: &str, payload: &Value) -> Option<SubscriptionEvent> {
+    let data = &payload["data"];
+    let event = |kind, vendor_subscription_id| SubscriptionEvent {
+        kind,
+        vendor_subscription_id,
+        customer_email: text(&data["customer"]["email"]),
+        vendor_plan_id: text(&data["plan"]["plan_code"]),
+        payment_id: None,
+        period_ends_at: None,
+        token: None,
+    };
+
+    match event_name {
+        // A charge with a plan on it and a reference of Paystack's own is a renewal. The first
+        // charge carries our reference and is settled as a payment before it gets here...
+        "charge.success" if text(&data["plan"]["plan_code"]).is_some() => Some(SubscriptionEvent {
+            payment_id: text(&data["reference"]),
+            ..event(SubscriptionEventKind::Renewed, None)
+        }),
+        "invoice.payment_failed" => Some(event(
+            SubscriptionEventKind::PaymentFailed,
+            text(&data["subscription"]["subscription_code"]),
+        )),
+        "subscription.create" | "subscription.not_renew" | "subscription.disable" => Some(SubscriptionEvent {
+            period_ends_at: date(&data["next_payment_date"]),
+            token: text(&data["email_token"]),
+            ..event(SubscriptionEventKind::Changed, text(&data["subscription_code"]))
+        }),
+        _ => None,
     }
 }

@@ -76,6 +76,8 @@ pub struct TransactionGateway {
 pub enum WebhookTopic {
     Charge,
     Refund,
+    /// A renewal, a failed renewal, or a change to a subscription the vendor bills.
+    Subscription,
     #[default]
     Other,
 }

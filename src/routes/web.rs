@@ -66,6 +66,7 @@ pub fn routes(route: &mut Router) {
             route.get("/videos", library::videos::index);
             route.get("/transactions", member::transactions::index);
             route.get("/transactions/export", member::transactions::export);
+            route.get("/subscriptions", member::subscriptions::index);
             account_routes(route);
 
             route.middleware(not_impersonating).group(|route| {
@@ -89,6 +90,13 @@ pub fn routes(route: &mut Router) {
                 route.post("/consents", account::consents::store);
                 // An impersonating admin never pays from somebody else's account...
                 route.post("/deposits", member::deposits::store);
+                route.post("/subscription-checkouts", member::subscription_checkouts::store);
+                route.post("/subscription-trials", member::subscription_trials::store);
+                route.post("/subscription/cancellation", member::subscription_cancellations::store);
+                route.delete(
+                    "/subscription/cancellation",
+                    member::subscription_cancellations::destroy,
+                );
                 route.get("/delete-account", account::deletion::edit);
                 route.post("/delete-account", account::deletion::store);
                 route.delete("/delete-account", account::deletion::destroy);
@@ -399,6 +407,49 @@ fn admin_routes(route: &mut Router) {
             admin::webhook_retries::store,
         )
         .middleware(gate("finance.payments", Modify));
+
+    route
+        .get("/subscription-plans", admin::subscription_plans::index)
+        .middleware(gate("finance.subscriptions", View));
+    route
+        .post("/subscription-plans", admin::subscription_plans::store)
+        .middleware(gate("finance.subscriptions", Create));
+    route
+        .put(
+            "/subscription-plans/{subscription_plan}",
+            admin::subscription_plans::update,
+        )
+        .middleware(gate("finance.subscriptions", Modify));
+    route
+        .delete(
+            "/subscription-plans/{subscription_plan}",
+            admin::subscription_plans::destroy,
+        )
+        .middleware(gate("finance.subscriptions", Full));
+    route
+        .get("/subscriptions", admin::subscriptions::index)
+        .middleware(gate("finance.subscriptions", View));
+    route
+        .get("/subscriptions/export", admin::subscriptions::export)
+        .middleware(gate("finance.subscriptions", View));
+    route
+        .post(
+            "/subscriptions/{subscription}/refresh",
+            admin::subscription_refreshes::store,
+        )
+        .middleware(gate("finance.subscriptions", Modify));
+    route
+        .post(
+            "/subscriptions/{subscription}/cancellation",
+            admin::subscription_cancellations::store,
+        )
+        .middleware(gate("finance.subscriptions", Modify));
+    route
+        .delete(
+            "/subscriptions/{subscription}/cancellation",
+            admin::subscription_cancellations::destroy,
+        )
+        .middleware(gate("finance.subscriptions", Modify));
 
     route
         .get("/currencies", admin::currencies::index)

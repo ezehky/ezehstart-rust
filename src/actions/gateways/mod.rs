@@ -6,10 +6,11 @@ mod stripe;
 
 use laravel::http::client;
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use serde_json::Value;
 
 use crate::config::services::PaymentKeys;
-use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
+use crate::models::{PaymentVendor, SubscriptionInterval, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
 /// A vendor's refusal or an unreachable vendor, worded for the person who'll read it.
 pub type Outcome<T> = Result<T, String>;
@@ -25,6 +26,8 @@ pub struct Checkout<'a> {
     pub callback_url: String,
     pub cancel_url: String,
     pub expires_in_minutes: u32,
+    /// The vendor's plan or price id when the checkout starts a subscription.
+    pub plan: Option<&'a str>,
 }
 
 pub struct Opened {
@@ -41,6 +44,9 @@ pub struct Verification {
     pub payment_id: Option<String>,
     pub channel: Option<String>,
     pub message: Option<String>,
+    /// What a subscription checkout started, where the vendor already knows.
+    pub subscription_id: Option<String>,
+    pub customer_id: Option<String>,
     pub raw: Value,
 }
 
@@ -65,6 +71,58 @@ pub struct ParsedWebhook {
     pub event_name: Option<String>,
     pub topic: WebhookTopic,
     pub reference: Option<String>,
+}
+
+/// One of a plan's prices, to be created on the vendor.
+pub struct PlanSync<'a> {
+    pub name: &'a str,
+    pub description: &'a str,
+    pub amount: u64,
+    pub currency: &'a str,
+    pub interval: SubscriptionInterval,
+    pub plan_id: u64,
+    pub price_id: u64,
+    /// A product an earlier price already made, which Stripe hangs a new price off.
+    pub product_id: Option<&'a str>,
+}
+
+pub struct SyncedPlan {
+    pub vendor_plan_id: String,
+    pub vendor_product_id: Option<String>,
+}
+
+/// What finds a subscription on the vendor. Paystack starts one after the first charge with
+/// no id of ours on it, so before the id is known it's found by customer and plan.
+pub struct SubscriptionLookup<'a> {
+    pub vendor_subscription_id: Option<&'a str>,
+    pub customer_id: Option<&'a str>,
+    pub vendor_plan_id: Option<&'a str>,
+}
+
+pub struct SubscriptionState {
+    pub status: SubscriptionStatus,
+    pub vendor_subscription_id: Option<String>,
+    pub period_ends_at: Option<Timestamp>,
+    pub cancel_at_period_end: bool,
+    pub token: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SubscriptionEventKind {
+    Renewed,
+    PaymentFailed,
+    Changed,
+}
+
+pub struct SubscriptionEvent {
+    pub kind: SubscriptionEventKind,
+    pub vendor_subscription_id: Option<String>,
+    pub customer_email: Option<String>,
+    pub vendor_plan_id: Option<String>,
+    /// The vendor's id for a renewal charge: what `verify_renewal` asks about.
+    pub payment_id: Option<String>,
+    pub period_ends_at: Option<Timestamp>,
+    pub token: Option<String>,
 }
 
 pub fn keys() -> PaymentKeys {
@@ -144,6 +202,60 @@ pub async fn refund_status(vendor: PaymentVendor, refund_id: Option<&str>) -> Ou
         PaymentVendor::Manual => Err("A bank transfer is paid back by hand.".into()),
     }
 }
+
+pub async fn sync_plan(vendor: PaymentVendor, plan: &PlanSync<'_>) -> Outcome<SyncedPlan> {
+    match vendor {
+        PaymentVendor::Paystack => paystack::sync_plan(plan).await,
+        PaymentVendor::Stripe => stripe::sync_plan(plan).await,
+        PaymentVendor::Manual => Err(NO_SUBSCRIPTIONS.into()),
+    }
+}
+
+pub async fn fetch_subscription(vendor: PaymentVendor, lookup: &SubscriptionLookup<'_>) -> Outcome<SubscriptionState> {
+    match vendor {
+        PaymentVendor::Paystack => paystack::fetch_subscription(lookup).await,
+        PaymentVendor::Stripe => stripe::fetch_subscription(lookup.vendor_subscription_id).await,
+        PaymentVendor::Manual => Err(NO_SUBSCRIPTIONS.into()),
+    }
+}
+
+/// Stop the renewals. The paid time runs out on its own: neither vendor refunds a period.
+/// `token` is Paystack's email token; Stripe goes by the id alone.
+pub async fn cancel_subscription(vendor: PaymentVendor, id: &str, token: Option<&str>) -> Outcome<()> {
+    match vendor {
+        PaymentVendor::Paystack => paystack::toggle_subscription(id, token, false).await,
+        PaymentVendor::Stripe => stripe::set_cancel_at_period_end(id, true).await,
+        PaymentVendor::Manual => Err(NO_SUBSCRIPTIONS.into()),
+    }
+}
+
+pub async fn resume_subscription(vendor: PaymentVendor, id: &str, token: Option<&str>) -> Outcome<()> {
+    match vendor {
+        PaymentVendor::Paystack => paystack::toggle_subscription(id, token, true).await,
+        PaymentVendor::Stripe => stripe::set_cancel_at_period_end(id, false).await,
+        PaymentVendor::Manual => Err(NO_SUBSCRIPTIONS.into()),
+    }
+}
+
+pub fn parse_subscription_event(vendor: PaymentVendor, event_name: &str, payload: &Value) -> Option<SubscriptionEvent> {
+    match vendor {
+        PaymentVendor::Paystack => paystack::parse_subscription_event(event_name, payload),
+        PaymentVendor::Stripe => stripe::parse_subscription_event(event_name, payload),
+        PaymentVendor::Manual => None,
+    }
+}
+
+/// Ask the vendor about one renewal charge by its own id: the webhook said it was paid, and
+/// this is where that is checked.
+pub async fn verify_renewal(vendor: PaymentVendor, payment_id: &str) -> Outcome<Verification> {
+    match vendor {
+        PaymentVendor::Paystack => paystack::verify(payment_id).await,
+        PaymentVendor::Stripe => stripe::verify_invoice(payment_id).await,
+        PaymentVendor::Manual => Err(NO_SUBSCRIPTIONS.into()),
+    }
+}
+
+const NO_SUBSCRIPTIONS: &str = "A bank transfer doesn't bill subscriptions.";
 
 pub fn verify_webhook(vendor: PaymentVendor, body: &[u8], request: &Request) -> bool {
     match vendor {

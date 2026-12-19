@@ -18,7 +18,7 @@ use serde_json::{Map, Value, json};
 
 use crate::actions::gateways::{self, Checkout, Outcome};
 use crate::actions::ledger::{self, NewTransaction};
-use crate::actions::{currencies, refunds};
+use crate::actions::{currencies, refunds, subscriptions};
 use crate::events::{PaymentFailed, PaymentNeedsReview, PaymentSucceeded};
 use crate::models::{
     ActivityAction, ActivityLog, ChargeType, PaymentVendor, PaymentWebhook, SiteConfig, Transaction,
@@ -94,6 +94,7 @@ pub async fn checkout(
             callback_url: callback_url(vendor, &transaction.reference, false),
             cancel_url: callback_url(vendor, &transaction.reference, true),
             expires_in_minutes,
+            plan: None,
         },
     )
     .await;
@@ -205,6 +206,7 @@ pub async fn verify(transaction: &Transaction) -> laravel::Result<Outcome<Transa
     .await?;
 
     remember(current.id, "gateway", redact(result.raw.clone())).await?;
+    let started = (result.subscription_id.clone(), result.customer_id.clone());
 
     match result.status {
         TransactionStatus::Confirmed => {
@@ -216,7 +218,15 @@ pub async fn verify(transaction: &Transaction) -> laravel::Result<Outcome<Transa
         _ => {}
     }
 
-    Ok(Ok(Transaction::find_or_fail(transaction.id).await?))
+    let current = Transaction::find_or_fail(transaction.id).await?;
+
+    if current.status == TransactionStatus::Confirmed
+        && let Some(subscription_id) = subscriptions::subscription_of(&current)
+    {
+        subscriptions::activate(subscription_id, started.0, started.1).await?;
+    }
+
+    Ok(Ok(current))
 }
 
 async fn confirm(
@@ -309,6 +319,10 @@ async fn close(
     }
 
     if !transaction.status.is_settled() && ledger::claim(transaction.id, status).await?.is_some() {
+        if let Some(subscription_id) = subscriptions::subscription_of(transaction) {
+            subscriptions::checkout_closed(subscription_id).await?;
+        }
+
         PaymentFailed {
             transaction_id: transaction.id,
             reason,
@@ -433,6 +447,7 @@ pub async fn process_webhook(webhook_id: u64) -> laravel::Result<()> {
     let outcome = match webhook.topic {
         WebhookTopic::Charge => handle_charge(&webhook).await?,
         WebhookTopic::Refund => refunds::handle_webhook(&webhook).await?,
+        WebhookTopic::Subscription => subscriptions::handle_webhook(&webhook).await?,
         WebhookTopic::Other => Some("No handler for this event.".to_owned()),
     };
 
@@ -452,8 +467,11 @@ pub async fn process_webhook(webhook_id: u64) -> laravel::Result<()> {
 
 /// None when the webhook was acted on; otherwise why not.
 async fn handle_charge(webhook: &PaymentWebhook) -> laravel::Result<Option<String>> {
+    // A renewal charge carries the vendor's own reference, not one of ours...
     let Some(transaction) = find_for_webhook(webhook).await? else {
-        return Ok(Some("No transaction matches this webhook.".into()));
+        return Ok(subscriptions::handle_webhook(webhook)
+            .await?
+            .map(|_| "No transaction matches this webhook.".into()));
     };
 
     match verify(&transaction).await? {
