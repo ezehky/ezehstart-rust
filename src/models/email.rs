@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::User;
+use crate::models::{SocialPlatform, User};
 
 /// What a campaign, template or saved section is made of. The editor keeps an `id` on each
 /// block for its own bookkeeping; it is dropped here and handed out again on the next load.
@@ -109,14 +109,76 @@ pub enum Block {
         #[serde(default)]
         html: String,
     },
-    /// The latest published posts, read when the email is rendered.
+    /// Published posts, read when the email is rendered: the newest, one picked post, or the
+    /// newest in a category or tag.
     Posts {
+        #[serde(default)]
+        mode: PostsMode,
+        #[serde(default)]
+        post_id: Option<u64>,
+        #[serde(default)]
+        category_id: Option<u64>,
+        #[serde(default)]
+        tag_id: Option<u64>,
         #[serde(default = "three")]
         limit: u32,
+        #[serde(default)]
+        layout: CardLayout,
         #[serde(default = "yes")]
         show_image: bool,
         #[serde(default = "yes")]
         show_excerpt: bool,
+        #[serde(default)]
+        show_date: bool,
+        #[serde(default)]
+        button_text: String,
+    },
+    /// Posts to read after the one named, by shared category, topped up with the newest.
+    Related {
+        #[serde(default)]
+        post_id: Option<u64>,
+        #[serde(default = "three")]
+        limit: u32,
+        #[serde(default)]
+        heading: String,
+        #[serde(default = "grid_three")]
+        layout: CardLayout,
+        #[serde(default = "yes")]
+        show_image: bool,
+        #[serde(default)]
+        show_excerpt: bool,
+        #[serde(default)]
+        show_date: bool,
+        #[serde(default)]
+        button_text: String,
+    },
+    /// One of the site's own marks from Branding, so a new logo reaches every email.
+    Logo {
+        #[serde(default)]
+        variant: LogoVariant,
+        /// Pixels.
+        #[serde(default = "logo_width")]
+        width: u32,
+        #[serde(default = "center")]
+        align: Align,
+        #[serde(default)]
+        link_url: String,
+    },
+    /// Links to the site's social handles, or to a list of the block's own.
+    Socials {
+        #[serde(default)]
+        source: SocialSource,
+        #[serde(default)]
+        links: Vec<SocialLink>,
+        #[serde(default)]
+        style: SocialStyle,
+        #[serde(default)]
+        variant: IconVariant,
+        /// Icon size in pixels.
+        #[serde(default = "icon_size")]
+        size: u32,
+        #[serde(default = "center")]
+        align: Align,
     },
     /// Side by side on a wide screen. Columns never hold columns.
     Columns {
@@ -149,6 +211,88 @@ fn spacer_height() -> u32 {
 
 fn full_width() -> u32 {
     100
+}
+
+fn logo_width() -> u32 {
+    160
+}
+
+fn icon_size() -> u32 {
+    28
+}
+
+fn center() -> Align {
+    Align::Center
+}
+
+fn grid_three() -> CardLayout {
+    CardLayout::Grid3
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PostsMode {
+    #[default]
+    Latest,
+    Specific,
+    Category,
+    Tag,
+}
+
+/// How post cards sit: a list with the picture beside the text, one large card, or a grid.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CardLayout {
+    #[default]
+    List,
+    Featured,
+    Grid2,
+    Grid3,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LogoVariant {
+    #[default]
+    Logo,
+    LogoDark,
+    Favicon,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SocialSource {
+    /// The handles on the Branding screen.
+    #[default]
+    Site,
+    Custom,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SocialStyle {
+    #[default]
+    Icons,
+    Text,
+}
+
+/// Which of the three icon files a platform ships: its own colours, white or black.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IconVariant {
+    #[default]
+    Colour,
+    White,
+    Black,
+}
+
+/// A link of the block's own. No platform, or a text style, shows the label.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SocialLink {
+    pub platform: Option<SocialPlatform>,
+    pub label: String,
+    pub url: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,12 +388,80 @@ pub struct EmailTemplate {
     pub footer_section_id: Option<u64>,
     pub name: String,
     pub description: Option<String>,
+    /// Only for a template that stands in for a system email.
+    pub subject: Option<String>,
+    pub system_email: Option<SystemEmail>,
     pub content: Json<EmailContent>,
     pub design: Json<EmailDesign>,
     #[default]
     pub used_count: u32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+/// The mail the app sends on its own that a template can stand in for. With no template
+/// assigned, or one with no blocks yet, the built-in email goes out as before, so a slot can
+/// be redesigned but never left broken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum SystemEmail {
+    Welcome,
+    UnverifiedWarning,
+    InactivityReminder,
+}
+
+impl SystemEmail {
+    pub const ALL: [SystemEmail; 3] = [Self::Welcome, Self::UnverifiedWarning, Self::InactivityReminder];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Welcome => "Welcome (sign-up)",
+            Self::UnverifiedWarning => "Unverified account warning",
+            Self::InactivityReminder => "We missed you",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Welcome => {
+                "Sent once, when an account is created. Carries the verification code when email verification is on."
+            }
+            Self::UnverifiedWarning => {
+                "Sent once to an account that has not verified its email, before the sweep removes it."
+            }
+            Self::InactivityReminder => {
+                "Sent to a member not seen for the configured number of days. Once per absence."
+            }
+        }
+    }
+
+    /// Used when the template leaves its own subject blank.
+    pub fn default_subject(self) -> &'static str {
+        match self {
+            Self::Welcome => "Welcome to {{site.name}}",
+            Self::UnverifiedWarning => "Verify your email to keep your {{site.name}} account",
+            Self::InactivityReminder => "We missed you at {{site.name}}",
+        }
+    }
+
+    /// The tokens this email adds to the site and reader ones, as (token, label).
+    pub fn tokens(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Self::Welcome => &[
+                ("{{welcome.code}}", "Verification code (empty when verification is off)"),
+                ("{{welcome.expires_minutes}}", "Minutes the code is valid for"),
+                ("{{welcome.dashboard_url}}", "Dashboard link"),
+            ],
+            Self::UnverifiedWarning => &[
+                ("{{unverified.days_left}}", "Days before the account is removed"),
+                ("{{unverified.verify_url}}", "Verification link"),
+            ],
+            Self::InactivityReminder => &[
+                ("{{inactivity.days}}", "Days since the last visit"),
+                ("{{inactivity.login_url}}", "Sign-in link"),
+            ],
+        }
+    }
 }
 
 /// Who a campaign goes to. Everybody who unsubscribed from the newsletter is left out of every

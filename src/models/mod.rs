@@ -21,9 +21,10 @@ pub use blog::{
     TagFactory, Taggable, Tagging,
 };
 pub use email::{
-    Align, Block, CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignFactory, EmailCampaignRecipient,
-    EmailContent, EmailDesign, EmailFont, EmailSection, EmailSectionType, EmailTemplate, HeadingLevel,
-    RecipientStatus, Recurrence,
+    Align, Block, CampaignAudience, CampaignStatus, CardLayout, EmailCampaign, EmailCampaignFactory,
+    EmailCampaignRecipient, EmailContent, EmailDesign, EmailFont, EmailSection, EmailSectionType, EmailTemplate,
+    HeadingLevel, IconVariant, LogoVariant, PostsMode, RecipientStatus, Recurrence, SocialLink, SocialSource,
+    SocialStyle, SystemEmail,
 };
 pub use faq::{Faq, FaqFactory, FaqType};
 pub use image::{Image, ImageFactory, ImageFolder, ImageFolderFactory, ImageUsage, MediaVisibility};
@@ -40,8 +41,8 @@ pub use payment::{PaymentVendor, PaymentWebhook, TransactionGateway, WebhookStat
 pub use policy::{Policy, PolicyFactory, PolicyStatus, PolicyType, UserConsent};
 pub use role::{ADMIN_GATES, GateAccess, GateMap, Role, RoleFactory, full_gates};
 pub use site_setting::{
-    Accounts, ContactLocation, EmailSettings, FeeTerms, General, MailProvider, MailSettings, Newsletter, Payments,
-    Security, Sender, Site, SiteConfig, SiteSetting, Storage, Uploads, map_embed_url,
+    Accounts, Branding, ContactLocation, EmailSettings, FeeTerms, General, MailProvider, MailSettings, Newsletter, Payments,
+    Security, Sender, Site, SiteConfig, SiteSetting, SocialHandle, SocialPlatform, Storage, Uploads, map_embed_url,
 };
 pub use subscription::{
     Subscription, SubscriptionFeature, SubscriptionInterval, SubscriptionPlan, SubscriptionPlanFactory,

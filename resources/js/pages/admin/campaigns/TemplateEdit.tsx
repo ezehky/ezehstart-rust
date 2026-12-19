@@ -24,14 +24,27 @@ import { covers, type SharedProps } from '@/types';
 
 const url = '/app-splash/email-templates';
 
+interface Slot {
+    value: string;
+    label: string;
+    description: string;
+    default_subject: string;
+    tokens: { token: string; label: string }[];
+    held_by: { id: number; name: string } | null;
+}
+
 export default function TemplateEdit({
     template,
+    slots,
     editor,
 }: {
+    slots: Slot[];
     template: {
         id: number | null;
         name: string;
         description: string;
+        subject: string;
+        system_email: string | null;
         content: EmailContent;
         design: EmailDesign;
         footer_section_id: number | null;
@@ -44,8 +57,11 @@ export default function TemplateEdit({
     const form = useForm({
         name: template.name,
         description: template.description,
+        subject: template.subject,
+        system_email: template.system_email,
         footer_section_id: template.footer_section_id,
     });
+    const slot = slots.find((option) => option.value === form.data.system_email) ?? null;
     const footers = editor.sections.filter((section) => section.section_type === 'footer');
     const errors = form.errors as Record<string, string | undefined>;
 
@@ -95,6 +111,49 @@ export default function TemplateEdit({
                                     onChange={(e) => form.setData('description', e.target.value)}
                                 />
                             </Field>
+                            <Field
+                                label="Stands in for"
+                                htmlFor="system_email"
+                                error={form.errors.system_email}
+                                hint={
+                                    slot
+                                        ? slot.description
+                                        : 'Pick one to redesign an email the site sends on its own. Until this template has blocks, the built-in email still goes out.'
+                                }
+                            >
+                                <select
+                                    id="system_email"
+                                    className={selectClass}
+                                    value={form.data.system_email ?? ''}
+                                    onChange={(e) => form.setData('system_email', e.target.value || null)}
+                                >
+                                    <option value="">Nothing: a starting point for campaigns</option>
+                                    {slots.map((option) => {
+                                        const elsewhere = option.held_by && option.held_by.id !== template.id;
+                                        return (
+                                            <option key={option.value} value={option.value} disabled={!!elsewhere}>
+                                                {option.label}
+                                                {elsewhere ? ` (used by ${option.held_by?.name})` : ''}
+                                            </option>
+                                        );
+                                    })}
+                                </select>
+                            </Field>
+                            {slot && (
+                                <Field
+                                    label="Subject"
+                                    htmlFor="subject"
+                                    error={form.errors.subject}
+                                    hint={`Empty uses "${slot.default_subject}".`}
+                                >
+                                    <Input
+                                        id="subject"
+                                        value={form.data.subject}
+                                        placeholder={slot.default_subject}
+                                        onChange={(e) => form.setData('subject', e.target.value)}
+                                    />
+                                </Field>
+                            )}
                         </CardContent>
                     </Card>
                     <Card>
@@ -159,7 +218,7 @@ export default function TemplateEdit({
                             <CardTitle>Merge tags</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <MergeTags variables={editor.variables} />
+                            <MergeTags variables={[...(slot?.tokens ?? []), ...editor.variables]} />
                         </CardContent>
                     </Card>
                 </div>

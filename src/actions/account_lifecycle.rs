@@ -9,10 +9,10 @@ use laravel::model::update;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 
-use crate::actions::account_deletion;
+use crate::actions::{account_deletion, email_templates};
 use crate::http::handlers::{auth, dashboard};
 use crate::mail::{InactivityReminder, UnverifiedAccountWarning};
-use crate::models::{ActivityAction, EmailSettings, SiteConfig, User, UserStatus, UserType};
+use crate::models::{ActivityAction, EmailSettings, SiteConfig, SystemEmail, User, UserStatus, UserType};
 
 /// Unverified accounts old enough for the warning that haven't had it.
 pub async fn due_unverified_warning(email: &EmailSettings) -> laravel::Result<Vec<User>> {
@@ -53,14 +53,27 @@ pub async fn warn_unverified(user: &User, config: &SiteConfig) -> laravel::Resul
         > 0;
 
     if claimed {
-        mail::to(user)
-            .send(UnverifiedAccountWarning {
-                app_name: config.general.name.clone(),
-                name: user.name.clone(),
-                days: config.email.unverified_grace_days(),
-                url: route!(auth::email_verification::show)?.to_string(),
-            })
-            .await?;
+        let days = config.email.unverified_grace_days();
+        let url = route!(auth::email_verification::show)?.to_string();
+        let redesigned = email_templates::system_mail(
+            SystemEmail::UnverifiedWarning,
+            user,
+            &[("unverified.days_left", days.to_string()), ("unverified.verify_url", url.clone())],
+        )
+        .await?;
+        match redesigned {
+            Some(redesigned) => mail::to(user).send(redesigned).await?,
+            None => {
+                mail::to(user)
+                    .send(UnverifiedAccountWarning {
+                        app_name: config.general.name.clone(),
+                        name: user.name.clone(),
+                        days,
+                        url,
+                    })
+                    .await?
+            }
+        };
     }
 
     Ok(claimed)
@@ -117,14 +130,26 @@ pub async fn remind_inactive(user: &User, config: &SiteConfig) -> laravel::Resul
             .last_seen_at
             .map_or(0, |seen: Timestamp| seen.diff_in_days(&laravel::now().timestamp()));
 
-        mail::to(user)
-            .send(InactivityReminder {
-                app_name: config.general.name.clone(),
-                name: user.name.clone(),
-                days_away,
-                url: route!(dashboard::show)?.to_string(),
-            })
-            .await?;
+        let url = route!(dashboard::show)?.to_string();
+        let redesigned = email_templates::system_mail(
+            SystemEmail::InactivityReminder,
+            user,
+            &[("inactivity.days", days_away.to_string()), ("inactivity.login_url", url.clone())],
+        )
+        .await?;
+        match redesigned {
+            Some(redesigned) => mail::to(user).send(redesigned).await?,
+            None => {
+                mail::to(user)
+                    .send(InactivityReminder {
+                        app_name: config.general.name.clone(),
+                        name: user.name.clone(),
+                        days_away,
+                        url,
+                    })
+                    .await?
+            }
+        };
     }
 
     Ok(claimed)

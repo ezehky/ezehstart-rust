@@ -111,3 +111,21 @@ impl Mailable for CampaignMail {
         Ok(message)
     }
 }
+
+/// A system email redesigned in the builder, standing in for its built-in mailable. Its
+/// sender is the site's, like the email it replaces.
+pub struct SystemMail {
+    pub slot: crate::models::SystemEmail,
+    pub subject: String,
+    pub html: String,
+    pub text: String,
+}
+
+impl Mailable for SystemMail {
+    fn build(&self) -> laravel::Result<laravel::mail::Message> {
+        Ok(laravel::mail::Message::new()
+            .subject(&self.subject)
+            .html(&self.html)
+            .text(&self.text))
+    }
+}

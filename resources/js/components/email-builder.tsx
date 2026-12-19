@@ -11,6 +11,9 @@ import {
     Minus,
     MousePointerClick,
     Newspaper,
+    Share2,
+    Sparkles,
+    BadgeCheck,
     Pilcrow,
     Plus,
     Space,
@@ -54,7 +57,31 @@ export type Block = Keyed &
               data: { image_id: number | null; alt: string; link_url: string; width: number; align: Align };
           }
         | { type: 'html'; data: { html: string } }
-        | { type: 'posts'; data: { limit: number; show_image: boolean; show_excerpt: boolean } }
+        | {
+              type: 'posts';
+              data: CardOptions & {
+                  mode: 'latest' | 'specific' | 'category' | 'tag';
+                  post_id: number | null;
+                  category_id: number | null;
+                  tag_id: number | null;
+              };
+          }
+        | { type: 'related'; data: CardOptions & { post_id: number | null; heading: string } }
+        | {
+              type: 'logo';
+              data: { variant: 'logo' | 'logo_dark' | 'favicon'; width: number; align: Align; link_url: string };
+          }
+        | {
+              type: 'socials';
+              data: {
+                  source: 'site' | 'custom';
+                  links: SocialLink[];
+                  style: 'icons' | 'text';
+                  variant: 'colour' | 'white' | 'black';
+                  size: number;
+                  align: Align;
+              };
+          }
         | { type: 'columns'; data: { columns: EmailContent[] } }
         | { type: 'section'; data: { email_section_id: number | null } }
     );
@@ -73,7 +100,31 @@ export interface EmailDesign {
     accent_bar: boolean;
 }
 
+type CardLayout = 'list' | 'featured' | 'grid2' | 'grid3';
+
+interface CardOptions {
+    limit: number;
+    layout: CardLayout;
+    show_image: boolean;
+    show_excerpt: boolean;
+    show_date: boolean;
+    button_text: string;
+}
+
+interface SocialLink {
+    platform: string | null;
+    label: string;
+    url: string;
+}
+
+type Choice = { id: number; name: string };
+
 export interface EditorProps {
+    posts: { id: number; title: string }[];
+    categories: Choice[];
+    tags: Choice[];
+    platforms: { value: string; label: string }[];
+    branding: { logo: boolean; logo_dark: boolean; favicon: boolean; socials: number };
     sections: { id: number; name: string; section_type: string; type_label: string; is_default: boolean }[];
     sectionTypes: { value: string; label: string }[];
     images: Record<string, { title: string; url: string }>;
@@ -90,7 +141,10 @@ const kinds: { type: BlockType; label: string; icon: typeof Heading }[] = [
     { type: 'image', label: 'Image', icon: ImageIcon },
     { type: 'divider', label: 'Divider', icon: Minus },
     { type: 'spacer', label: 'Spacer', icon: Space },
-    { type: 'posts', label: 'Latest posts', icon: Newspaper },
+    { type: 'posts', label: 'Posts', icon: Newspaper },
+    { type: 'related', label: 'Related posts', icon: Sparkles },
+    { type: 'logo', label: 'Logo', icon: BadgeCheck },
+    { type: 'socials', label: 'Social links', icon: Share2 },
     { type: 'columns', label: 'Columns', icon: Columns2 },
     { type: 'section', label: 'Saved section', icon: Layers },
     { type: 'html', label: 'HTML', icon: Code },
@@ -131,7 +185,42 @@ function emptyBlock(type: BlockType): Block {
         case 'spacer':
             return { type, data: { height: 24 } };
         case 'posts':
-            return { type, data: { limit: 3, show_image: true, show_excerpt: true } };
+            return {
+                type,
+                data: {
+                    mode: 'latest',
+                    post_id: null,
+                    category_id: null,
+                    tag_id: null,
+                    limit: 3,
+                    layout: 'list',
+                    show_image: true,
+                    show_excerpt: true,
+                    show_date: false,
+                    button_text: '',
+                },
+            };
+        case 'related':
+            return {
+                type,
+                data: {
+                    post_id: null,
+                    heading: 'You may also like',
+                    limit: 3,
+                    layout: 'grid3',
+                    show_image: true,
+                    show_excerpt: false,
+                    show_date: false,
+                    button_text: '',
+                },
+            };
+        case 'logo':
+            return { type, data: { variant: 'logo', width: 160, align: 'center', link_url: '' } };
+        case 'socials':
+            return {
+                type,
+                data: { source: 'site', links: [], style: 'icons', variant: 'colour', size: 28, align: 'center' },
+            };
         case 'columns':
             return { type, data: { columns: [{ blocks: [] }, { blocks: [] }] } };
         case 'section':
@@ -571,32 +660,233 @@ function BlockFields({
             const data = block.data;
             const set = (patch: Partial<typeof data>) => onChange({ ...block, data: { ...data, ...patch } });
             return (
-                <Row>
-                    <NumberField
-                        label="How many"
-                        value={data.limit}
-                        min={1}
-                        max={6}
-                        onChange={(limit) => set({ limit })}
-                    />
-                    <Label className="font-normal">
-                        <Checkbox
-                            checked={data.show_image}
-                            onCheckedChange={(checked) => set({ show_image: checked === true })}
+                <div className="grid gap-3">
+                    <Row>
+                        <select
+                            aria-label="Which posts"
+                            className={selectClass + ' w-auto'}
+                            value={data.mode}
+                            onChange={(e) => set({ mode: e.target.value as typeof data.mode })}
+                        >
+                            <option value="latest">The newest</option>
+                            <option value="specific">One post</option>
+                            <option value="category">Newest in a category</option>
+                            <option value="tag">Newest with a tag</option>
+                        </select>
+                        {data.mode === 'specific' && (
+                            <ChoiceSelect
+                                label="Post"
+                                value={data.post_id}
+                                choices={editor.posts.map((post) => ({ id: post.id, name: post.title }))}
+                                onChange={(post_id) => set({ post_id })}
+                            />
+                        )}
+                        {data.mode === 'category' && (
+                            <ChoiceSelect
+                                label="Category"
+                                value={data.category_id}
+                                choices={editor.categories}
+                                onChange={(category_id) => set({ category_id })}
+                            />
+                        )}
+                        {data.mode === 'tag' && (
+                            <ChoiceSelect
+                                label="Tag"
+                                value={data.tag_id}
+                                choices={editor.tags}
+                                onChange={(tag_id) => set({ tag_id })}
+                            />
+                        )}
+                    </Row>
+                    <CardFields data={data} onChange={set} single={data.mode === 'specific'} />
+                    <p className="text-xs text-muted-foreground">Published posts, read when the email goes out.</p>
+                </div>
+            );
+        }
+        case 'related': {
+            const data = block.data;
+            const set = (patch: Partial<typeof data>) => onChange({ ...block, data: { ...data, ...patch } });
+            return (
+                <div className="grid gap-3">
+                    <Row>
+                        <ChoiceSelect
+                            label="Related to"
+                            value={data.post_id}
+                            choices={editor.posts.map((post) => ({ id: post.id, name: post.title }))}
+                            onChange={(post_id) => set({ post_id })}
                         />
-                        Cover pictures
-                    </Label>
-                    <Label className="font-normal">
-                        <Checkbox
-                            checked={data.show_excerpt}
-                            onCheckedChange={(checked) => set({ show_excerpt: checked === true })}
+                        <Input
+                            aria-label="Heading"
+                            className="w-56"
+                            placeholder="You may also like"
+                            value={data.heading}
+                            onChange={(e) => set({ heading: e.target.value })}
                         />
-                        Excerpts
-                    </Label>
+                    </Row>
+                    <CardFields data={data} onChange={set} />
                     <p className="text-xs text-muted-foreground">
-                        The newest published posts, read when the email goes out.
+                        Posts sharing a category with the one picked, topped up with the newest.
                     </p>
-                </Row>
+                </div>
+            );
+        }
+        case 'logo': {
+            const data = block.data;
+            const set = (patch: Partial<typeof data>) => onChange({ ...block, data: { ...data, ...patch } });
+            const missing = !editor.branding[data.variant];
+            return (
+                <div className="grid gap-3">
+                    <Row>
+                        <select
+                            aria-label="Which mark"
+                            className={selectClass + ' w-auto'}
+                            value={data.variant}
+                            onChange={(e) => set({ variant: e.target.value as typeof data.variant })}
+                        >
+                            <option value="logo">Logo</option>
+                            <option value="logo_dark">Logo for dark backgrounds</option>
+                            <option value="favicon">Icon</option>
+                        </select>
+                        <NumberField
+                            label="Width (px)"
+                            value={data.width}
+                            min={16}
+                            max={600}
+                            onChange={(width) => set({ width })}
+                        />
+                        <AlignPicker value={data.align} onChange={(align) => set({ align })} />
+                    </Row>
+                    <Input
+                        aria-label="Link"
+                        placeholder="Optional link, https:// or {{site.url}}"
+                        value={data.link_url}
+                        onChange={(e) => set({ link_url: e.target.value })}
+                    />
+                    <p className={missing ? 'text-xs text-amber-600' : 'text-xs text-muted-foreground'}>
+                        {missing
+                            ? 'Not set yet: pick it on Site settings > Branding, or this block shows nothing.'
+                            : 'The one on Site settings > Branding, so a new logo reaches every email.'}
+                    </p>
+                </div>
+            );
+        }
+        case 'socials': {
+            const data = block.data;
+            const set = (patch: Partial<typeof data>) => onChange({ ...block, data: { ...data, ...patch } });
+            const setLink = (index: number, patch: Partial<SocialLink>) =>
+                set({ links: data.links.map((link, at) => (at === index ? { ...link, ...patch } : link)) });
+            return (
+                <div className="grid gap-3">
+                    <Row>
+                        <select
+                            aria-label="Links from"
+                            className={selectClass + ' w-auto'}
+                            value={data.source}
+                            onChange={(e) => set({ source: e.target.value as typeof data.source })}
+                        >
+                            <option value="site">The site's handles</option>
+                            <option value="custom">Links of this block's own</option>
+                        </select>
+                        <select
+                            aria-label="Style"
+                            className={selectClass + ' w-auto'}
+                            value={data.style}
+                            onChange={(e) => set({ style: e.target.value as typeof data.style })}
+                        >
+                            <option value="icons">Icons</option>
+                            <option value="text">Text</option>
+                        </select>
+                        {data.style === 'icons' && (
+                            <select
+                                aria-label="Icon colour"
+                                className={selectClass + ' w-auto'}
+                                value={data.variant}
+                                onChange={(e) => set({ variant: e.target.value as typeof data.variant })}
+                            >
+                                <option value="colour">Brand colours</option>
+                                <option value="white">White</option>
+                                <option value="black">Black</option>
+                            </select>
+                        )}
+                        {data.style === 'icons' && (
+                            <NumberField
+                                label="Size (px)"
+                                value={data.size}
+                                min={16}
+                                max={48}
+                                onChange={(size) => set({ size })}
+                            />
+                        )}
+                        <AlignPicker value={data.align} onChange={(align) => set({ align })} />
+                    </Row>
+                    {data.source === 'site' ? (
+                        <p
+                            className={
+                                editor.branding.socials ? 'text-xs text-muted-foreground' : 'text-xs text-amber-600'
+                            }
+                        >
+                            {editor.branding.socials
+                                ? `The ${editor.branding.socials} handle(s) on Site settings > Branding.`
+                                : 'No handles yet: add them on Site settings > Branding.'}
+                        </p>
+                    ) : (
+                        <div className="grid gap-2">
+                            {data.links.map((link, index) => (
+                                <div key={index} className="flex flex-wrap items-center gap-2">
+                                    <select
+                                        aria-label="Platform"
+                                        className={selectClass + ' w-auto'}
+                                        value={link.platform ?? ''}
+                                        onChange={(e) => setLink(index, { platform: e.target.value || null })}
+                                    >
+                                        <option value="">Other (text)</option>
+                                        {editor.platforms.map((platform) => (
+                                            <option key={platform.value} value={platform.value}>
+                                                {platform.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <Input
+                                        aria-label="Label"
+                                        className="w-32"
+                                        placeholder="Label"
+                                        value={link.label}
+                                        onChange={(e) => setLink(index, { label: e.target.value })}
+                                    />
+                                    <Input
+                                        aria-label="Address"
+                                        className="w-64"
+                                        placeholder="https://"
+                                        value={link.url}
+                                        onChange={(e) => setLink(index, { url: e.target.value })}
+                                    />
+                                    <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="ghost"
+                                        aria-label="Remove the link"
+                                        onClick={() => set({ links: data.links.filter((_, at) => at !== index) })}
+                                    >
+                                        <Trash2 />
+                                    </Button>
+                                </div>
+                            ))}
+                            <div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={data.links.length >= 12}
+                                    onClick={() =>
+                                        set({ links: [...data.links, { platform: null, label: '', url: 'https://' }] })
+                                    }
+                                >
+                                    <Plus /> Add a link
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
             );
         }
         case 'columns': {
@@ -685,6 +975,97 @@ function BlockFields({
                 </div>
             );
     }
+}
+
+function ChoiceSelect({
+    label,
+    value,
+    choices,
+    onChange,
+}: {
+    label: string;
+    value: number | null;
+    choices: Choice[];
+    onChange: (id: number | null) => void;
+}) {
+    return (
+        <select
+            aria-label={label}
+            className={selectClass + ' w-auto max-w-72'}
+            value={value ?? ''}
+            onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
+        >
+            <option value="">Choose a {label.toLowerCase()}</option>
+            {choices.map((choice) => (
+                <option key={choice.id} value={choice.id}>
+                    {choice.name}
+                </option>
+            ))}
+        </select>
+    );
+}
+
+function CardFields({
+    data,
+    onChange,
+    single = false,
+}: {
+    data: CardOptions;
+    onChange: (patch: Partial<CardOptions>) => void;
+    single?: boolean;
+}) {
+    return (
+        <Row>
+            {!single && (
+                <NumberField
+                    label="How many"
+                    value={data.limit}
+                    min={1}
+                    max={6}
+                    onChange={(limit) => onChange({ limit })}
+                />
+            )}
+            <select
+                aria-label="Layout"
+                className={selectClass + ' w-auto'}
+                value={data.layout}
+                onChange={(e) => onChange({ layout: e.target.value as CardLayout })}
+            >
+                <option value="list">List, picture beside</option>
+                <option value="featured">One large card</option>
+                <option value="grid2">Grid of two</option>
+                <option value="grid3">Grid of three</option>
+            </select>
+            <Input
+                aria-label="Button text"
+                className="w-32"
+                placeholder="Read more"
+                value={data.button_text}
+                onChange={(e) => onChange({ button_text: e.target.value })}
+            />
+            <Label className="font-normal">
+                <Checkbox
+                    checked={data.show_image}
+                    onCheckedChange={(checked) => onChange({ show_image: checked === true })}
+                />
+                Pictures
+            </Label>
+            <Label className="font-normal">
+                <Checkbox
+                    checked={data.show_excerpt}
+                    onCheckedChange={(checked) => onChange({ show_excerpt: checked === true })}
+                />
+                Excerpts
+            </Label>
+            <Label className="font-normal">
+                <Checkbox
+                    checked={data.show_date}
+                    onCheckedChange={(checked) => onChange({ show_date: checked === true })}
+                />
+                Dates
+            </Label>
+        </Row>
+    );
 }
 
 export function DesignPanel({ design, onChange }: { design: EmailDesign; onChange: (design: EmailDesign) => void }) {

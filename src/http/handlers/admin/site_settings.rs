@@ -139,6 +139,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
         storage: original.storage.clone(),
         payments: original.payments.clone(),
         mail: original.mail.clone(),
+        branding: original.branding.clone(),
         newsletter: Newsletter {
             enabled: form.newsletter,
             footer: form.newsletter_footer,

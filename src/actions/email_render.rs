@@ -5,9 +5,13 @@
 
 use std::collections::HashMap;
 
+use laravel::prelude::*;
+
+use crate::actions::email_content::PostQuery;
 use crate::actions::{blog, email_content, newsletter};
 use crate::models::{
-    Block, EmailContent, EmailDesign, EmailSection, HeadingLevel, Image, Post, SiteConfig, User,
+    Block, CardLayout, Category, EmailContent, EmailDesign, EmailSection, HeadingLevel, IconVariant, Image,
+    LogoVariant, Post, SiteConfig, SocialSource, SocialStyle, Tag, User,
 };
 
 /// Who the email is for, as far as the `{{tokens}}` care.
@@ -61,6 +65,12 @@ impl Variables {
         }
 
         Ok(Self { values })
+    }
+
+    /// A value only one kind of email has, like a system email's `{{welcome.code}}`.
+    pub fn with(mut self, path: &'static str, value: impl Into<String>) -> Self {
+        self.values.insert(path, value.into());
+        self
     }
 
     /// `{{path}}` or `{{path | default: "text"}}`. An unknown path resolves to its default, or
@@ -129,6 +139,16 @@ struct Card {
     excerpt: String,
     url: String,
     image: Option<String>,
+    date: String,
+}
+
+/// How a card is drawn, from the block that asked for it.
+struct CardStyle<'a> {
+    layout: CardLayout,
+    show_image: bool,
+    show_excerpt: bool,
+    show_date: bool,
+    button_text: &'a str,
 }
 
 /// What the blocks point at, read before rendering.
@@ -136,7 +156,59 @@ struct Card {
 pub struct Resources {
     images: HashMap<u64, String>,
     sections: HashMap<u64, EmailContent>,
-    posts: Vec<Card>,
+    cards: HashMap<PostQuery, Vec<Card>>,
+    logos: HashMap<LogoVariant, String>,
+    /// The site's handles, as (platform, label, url).
+    socials: Vec<(crate::models::SocialPlatform, String, String)>,
+    site_name: String,
+}
+
+async fn posts_for(query: PostQuery) -> laravel::Result<Vec<Post>> {
+    Ok(match query {
+        PostQuery::Latest(limit) => blog::published().limit(u64::from(limit)).get().await?,
+        PostQuery::Specific(id) => blog::published().filter(Post::id.eq(id)).get().await?,
+        PostQuery::Category(id, limit) => {
+            blog::published()
+                .filter(Post::categories.exists_where(Category::id.eq(id)))
+                .limit(u64::from(limit))
+                .get()
+                .await?
+        }
+        PostQuery::Tag(id, limit) => {
+            blog::published()
+                .filter(Post::tags.exists_where(Tag::id.eq(id)))
+                .limit(u64::from(limit))
+                .get()
+                .await?
+        }
+        PostQuery::Related(id, limit) => match blog::published().filter(Post::id.eq(id)).first().await? {
+            Some(source) => blog::related_to(&source, u64::from(limit)).await?,
+            None => Vec::new(),
+        },
+    })
+}
+
+async fn card(post: Post, timezone: &str) -> laravel::Result<Card> {
+    let image = match post.image_id {
+        Some(id) => match Image::find(id).await? {
+            Some(image) => Some(image.url().await?),
+            None => None,
+        },
+        None => None,
+    };
+    let date = post
+        .published_at
+        .and_then(|at| at.in_tz(timezone).ok())
+        .map(|at| at.strftime("%-d %b %Y").to_string())
+        .unwrap_or_default();
+
+    Ok(Card {
+        url: laravel::url::to(&post.path()).to_string(),
+        title: post.title,
+        excerpt: post.excerpt,
+        image,
+        date,
+    })
 }
 
 impl Resources {
@@ -171,24 +243,39 @@ impl Resources {
             }
         }
 
-        if all.iter().any(|content| email_content::has_posts(content)) {
-            let posts: Vec<Post> = blog::published().limit(6).get().await?;
-            for post in posts {
-                let image = match post.image_id {
-                    Some(id) => match Image::find(id).await? {
-                        Some(image) => Some(image.url().await?),
-                        None => None,
-                    },
+        let config = SiteConfig::load().await?;
+        resources.site_name = config.general.name.clone();
+
+        let queries: std::collections::BTreeSet<PostQuery> =
+            all.iter().flat_map(|content| email_content::post_queries(content)).collect();
+        for query in queries {
+            let mut cards = Vec::new();
+            for post in posts_for(query).await? {
+                cards.push(card(post, &config.general.timezone).await?);
+            }
+            resources.cards.insert(query, cards);
+        }
+
+        let branding = &config.branding;
+        if all.iter().any(|content| email_content::uses_branding(content)) {
+            for (variant, id) in [
+                (LogoVariant::Logo, branding.logo),
+                (LogoVariant::LogoDark, branding.logo_dark),
+                (LogoVariant::Favicon, branding.favicon),
+            ] {
+                if let Some(image) = match id {
+                    Some(id) => Image::find(id).await?,
                     None => None,
-                };
-                resources.posts.push(Card {
-                    url: laravel::url::to(&post.path()).to_string(),
-                    title: post.title,
-                    excerpt: post.excerpt,
-                    image,
-                });
+                } {
+                    resources.logos.insert(variant, image.url().await?);
+                }
             }
         }
+        resources.socials = branding
+            .socials
+            .iter()
+            .map(|social| (social.platform, social.platform.label().to_owned(), social.url()))
+            .collect();
 
         Ok(resources)
     }
@@ -356,24 +443,128 @@ impl Painter<'_> {
                 padded,
             ),
             Block::Posts {
-                limit,
+                layout,
                 show_image,
                 show_excerpt,
+                show_date,
+                button_text,
+                ..
             } => {
-                let cards: String = self
-                    .resources
-                    .posts
-                    .iter()
-                    .take(*limit as usize)
-                    .map(|card| self.card(card, *show_image, *show_excerpt))
-                    .collect();
+                let style = CardStyle {
+                    layout: *layout,
+                    show_image: *show_image,
+                    show_excerpt: *show_excerpt,
+                    show_date: *show_date,
+                    button_text,
+                };
+                let cards = self.cards_for(block, &style);
                 if cards.is_empty() {
                     return String::new();
                 }
+                Self::row(&cards, padded)
+            }
+            Block::Related {
+                heading,
+                layout,
+                show_image,
+                show_excerpt,
+                show_date,
+                button_text,
+                ..
+            } => {
+                let style = CardStyle {
+                    layout: *layout,
+                    show_image: *show_image,
+                    show_excerpt: *show_excerpt,
+                    show_date: *show_date,
+                    button_text,
+                };
+                let cards = self.cards_for(block, &style);
+                if cards.is_empty() {
+                    return String::new();
+                }
+                let heading = if heading.is_empty() { "You may also like" } else { heading };
                 Self::row(
-                    &format!(r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{cards}</table>"#),
+                    &format!(
+                        r#"<p style="margin:0 0 12px;font-family:{font};font-size:15px;font-weight:bold;color:#0f172a;text-align:center;">{}</p>{cards}"#,
+                        escape_html(heading)
+                    ),
                     padded,
                 )
+            }
+            Block::Logo {
+                variant,
+                width,
+                align,
+                link_url,
+            } => {
+                let Some(src) = self.resources.logos.get(variant) else {
+                    return String::new();
+                };
+                let mut image = format!(
+                    r#"<img src="{}" alt="{}" width="{width}" style="display:inline-block;width:{width}px;max-width:100%;height:auto;border:0;">"#,
+                    escape_html(src),
+                    escape_html(&self.resources.site_name)
+                );
+                let href = self.text(link_url);
+                if !href.is_empty() {
+                    image = format!(r#"<a href="{href}" style="text-decoration:none;">{image}</a>"#);
+                }
+                Self::row(&format!(r#"<div style="text-align:{};">{image}</div>"#, align.css()), padded)
+            }
+            Block::Socials {
+                source,
+                links,
+                style,
+                variant,
+                size,
+                align,
+            } => {
+                let links: Vec<(Option<crate::models::SocialPlatform>, String, String)> = match source {
+                    SocialSource::Site => self
+                        .resources
+                        .socials
+                        .iter()
+                        .map(|(platform, label, url)| (Some(*platform), label.clone(), url.clone()))
+                        .collect(),
+                    SocialSource::Custom => links
+                        .iter()
+                        .map(|link| {
+                            let label = match (&link.label, link.platform) {
+                                (label, _) if !label.is_empty() => label.clone(),
+                                (_, Some(platform)) => platform.label().to_owned(),
+                                _ => "Link".to_owned(),
+                            };
+                            (link.platform, label, self.text(&link.url))
+                        })
+                        .collect(),
+                };
+                let items: String = links
+                    .iter()
+                    .filter(|(_, _, url)| !url.is_empty())
+                    .map(|(platform, label, url)| {
+                        let inner = match (style, platform) {
+                            (SocialStyle::Icons, Some(platform)) => format!(
+                                r#"<img src="{}" alt="{}" width="{size}" height="{size}" style="display:inline-block;vertical-align:middle;width:{size}px;height:{size}px;border:0;">"#,
+                                escape_html(&social_icon(*platform, *variant)),
+                                escape_html(label)
+                            ),
+                            _ => format!(
+                                r#"<span style="font-family:{font};font-size:13px;font-weight:bold;color:{};">{}</span>"#,
+                                design.brand,
+                                escape_html(label)
+                            ),
+                        };
+                        format!(
+                            r#"<a href="{}" style="display:inline-block;margin:0 6px;text-decoration:none;">{inner}</a>"#,
+                            escape_html(url)
+                        )
+                    })
+                    .collect();
+                if items.is_empty() {
+                    return String::new();
+                }
+                Self::row(&format!(r#"<div style="text-align:{};">{items}</div>"#, align.css()), padded)
             }
             Block::Columns { columns } => {
                 if columns.is_empty() {
@@ -403,28 +594,102 @@ impl Painter<'_> {
         }
     }
 
-    fn card(&self, card: &Card, show_image: bool, show_excerpt: bool) -> String {
-        let font = self.design.font.stack();
-        let url = escape_html(&card.url);
-        let image = match (&card.image, show_image) {
+    fn cards_for(&self, block: &Block, style: &CardStyle<'_>) -> String {
+        let Some(cards) = PostQuery::of(block).and_then(|query| self.resources.cards.get(&query)) else {
+            return String::new();
+        };
+        if cards.is_empty() {
+            return String::new();
+        }
+        let table = |rows: String| {
+            format!(r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0">{rows}</table>"#)
+        };
+
+        match style.layout {
+            CardLayout::List => table(cards.iter().map(|card| self.list_card(card, style)).collect()),
+            CardLayout::Featured => table(format!(
+                r#"<tr><td style="padding:0 0 20px;">{}</td></tr>"#,
+                self.stacked_card(&cards[0], style)
+            )),
+            CardLayout::Grid2 | CardLayout::Grid3 => {
+                let per_row = if style.layout == CardLayout::Grid2 { 2 } else { 3 };
+                let width = 100 / per_row;
+                table(
+                    cards
+                        .chunks(per_row)
+                        .map(|row| {
+                            let cells: String = row
+                                .iter()
+                                .map(|card| {
+                                    format!(
+                                        r#"<td valign="top" width="{width}%" style="padding:0 8px 20px;">{}</td>"#,
+                                        self.stacked_card(card, style)
+                                    )
+                                })
+                                .collect();
+                            format!("<tr>{cells}</tr>")
+                        })
+                        .collect(),
+                )
+            }
+        }
+    }
+
+    /// The picture beside the text.
+    fn list_card(&self, card: &Card, style: &CardStyle<'_>) -> String {
+        let image = match (&card.image, style.show_image) {
             (Some(src), true) => format!(
-                r#"<td valign="top" width="120" style="padding:0 16px 20px 0;"><a href="{url}"><img src="{}" alt="" style="display:block;width:120px;border-radius:6px;border:0;"></a></td>"#,
+                r#"<td valign="top" width="120" style="padding:0 16px 20px 0;"><a href="{}"><img src="{}" alt="" style="display:block;width:120px;border-radius:6px;border:0;"></a></td>"#,
+                escape_html(&card.url),
                 escape_html(src)
             ),
             _ => String::new(),
         };
-        let excerpt = match show_excerpt && !card.excerpt.is_empty() {
+
+        format!(
+            r#"<tr>{image}<td valign="top" style="padding:0 0 20px;">{}</td></tr>"#,
+            self.card_text(card, style)
+        )
+    }
+
+    /// The picture above the text.
+    fn stacked_card(&self, card: &Card, style: &CardStyle<'_>) -> String {
+        let image = match (&card.image, style.show_image) {
+            (Some(src), true) => format!(
+                r#"<a href="{}"><img src="{}" alt="" style="display:block;width:100%;height:auto;border-radius:6px;border:0;margin-bottom:10px;"></a>"#,
+                escape_html(&card.url),
+                escape_html(src)
+            ),
+            _ => String::new(),
+        };
+
+        format!("{image}{}", self.card_text(card, style))
+    }
+
+    fn card_text(&self, card: &Card, style: &CardStyle<'_>) -> String {
+        let font = self.design.font.stack();
+        let url = escape_html(&card.url);
+        let excerpt = match style.show_excerpt && !card.excerpt.is_empty() {
             true => format!(
                 r#"<p style="margin:6px 0 0;font-family:{font};font-size:13px;line-height:1.5;color:#64748b;">{}</p>"#,
                 escape_html(&card.excerpt)
             ),
             false => String::new(),
         };
+        let date = match style.show_date && !card.date.is_empty() {
+            true => format!(
+                r#"<p style="margin:6px 0 0;font-family:{font};font-size:11px;color:#94a3b8;">{}</p>"#,
+                escape_html(&card.date)
+            ),
+            false => String::new(),
+        };
+        let button = if style.button_text.is_empty() { "Read more" } else { style.button_text };
 
         format!(
-            r#"<tr>{image}<td valign="top" style="padding:0 0 20px;"><a href="{url}" style="font-family:{font};font-size:15px;font-weight:bold;color:#0f172a;text-decoration:none;">{}</a>{excerpt}<p style="margin:8px 0 0;"><a href="{url}" style="font-family:{font};font-size:13px;font-weight:bold;color:{};text-decoration:none;">Read more &rarr;</a></p></td></tr>"#,
+            r#"<a href="{url}" style="font-family:{font};font-size:15px;font-weight:bold;color:#0f172a;text-decoration:none;">{}</a>{excerpt}{date}<p style="margin:8px 0 0;"><a href="{url}" style="font-family:{font};font-size:13px;font-weight:bold;color:{};text-decoration:none;">{} &rarr;</a></p>"#,
             escape_html(&card.title),
-            self.design.brand
+            self.design.brand,
+            escape_html(button),
         )
     }
 
@@ -466,6 +731,17 @@ impl Painter<'_> {
             card = design.content_background,
         )
     }
+}
+
+/// One of the icon files under `public/images/socials`.
+pub fn social_icon(platform: crate::models::SocialPlatform, variant: IconVariant) -> String {
+    let suffix = match variant {
+        IconVariant::Colour => "",
+        IconVariant::White => "-white",
+        IconVariant::Black => "-black",
+    };
+
+    laravel::url::to(&format!("/images/socials/{}{suffix}.png", platform.icon())).to_string()
 }
 
 /// A rough plain-text copy for clients that won't show HTML.

@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use crate::actions::rich_text;
-use crate::models::{Block, EmailContent, EmailDesign};
+use crate::models::{Block, EmailContent, EmailDesign, PostsMode, SocialLink, SocialSource};
 
 pub const MAX_BLOCKS: usize = 200;
 
@@ -135,13 +135,84 @@ fn clean_block(block: Block, columns_allowed: bool) -> Option<Block> {
             html: rich_text::sanitize(&html),
         },
         Block::Posts {
+            mode,
+            post_id,
+            category_id,
+            tag_id,
             limit,
+            layout,
             show_image,
             show_excerpt,
+            show_date,
+            button_text,
         } => Block::Posts {
+            mode,
+            post_id: post_id.filter(|_| mode == PostsMode::Specific),
+            category_id: category_id.filter(|_| mode == PostsMode::Category),
+            tag_id: tag_id.filter(|_| mode == PostsMode::Tag),
             limit: limit.clamp(1, 6),
+            layout,
             show_image,
             show_excerpt,
+            show_date,
+            button_text: plain(button_text, 40),
+        },
+        Block::Related {
+            post_id,
+            limit,
+            heading,
+            layout,
+            show_image,
+            show_excerpt,
+            show_date,
+            button_text,
+        } => Block::Related {
+            post_id,
+            limit: limit.clamp(1, 6),
+            heading: plain(heading, 120),
+            layout,
+            show_image,
+            show_excerpt,
+            show_date,
+            button_text: plain(button_text, 40),
+        },
+        Block::Logo {
+            variant,
+            width,
+            align,
+            link_url,
+        } => Block::Logo {
+            variant,
+            width: width.clamp(16, 600),
+            align,
+            link_url: link(&link_url),
+        },
+        Block::Socials {
+            source,
+            links,
+            style,
+            variant,
+            size,
+            align,
+        } => Block::Socials {
+            source,
+            links: match source {
+                SocialSource::Site => Vec::new(),
+                SocialSource::Custom => links
+                    .into_iter()
+                    .take(12)
+                    .map(|social| SocialLink {
+                        platform: social.platform,
+                        label: plain(social.label, 40),
+                        url: link(&social.url),
+                    })
+                    .filter(|social| !social.url.is_empty())
+                    .collect(),
+            },
+            style,
+            variant,
+            size: size.clamp(16, 48),
+            align,
         },
         Block::Columns { columns } if columns_allowed => Block::Columns {
             columns: columns.into_iter().take(3).map(|column| clean(column, false)).collect(),
@@ -201,10 +272,56 @@ pub fn section_ids(content: &EmailContent) -> BTreeSet<u64> {
     ids
 }
 
-pub fn has_posts(content: &EmailContent) -> bool {
+/// What a posts block asks the blog for, so each distinct question is read once per email.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PostQuery {
+    Latest(u32),
+    Specific(u64),
+    Category(u64, u32),
+    Tag(u64, u32),
+    Related(u64, u32),
+}
+
+impl PostQuery {
+    /// None for a block still missing its post, category or tag: it renders as nothing.
+    pub fn of(block: &Block) -> Option<Self> {
+        match *block {
+            Block::Posts {
+                mode,
+                post_id,
+                category_id,
+                tag_id,
+                limit,
+                ..
+            } => match mode {
+                PostsMode::Latest => Some(Self::Latest(limit)),
+                PostsMode::Specific => post_id.map(Self::Specific),
+                PostsMode::Category => category_id.map(|id| Self::Category(id, limit)),
+                PostsMode::Tag => tag_id.map(|id| Self::Tag(id, limit)),
+            },
+            Block::Related { post_id, limit, .. } => post_id.map(|id| Self::Related(id, limit)),
+            _ => None,
+        }
+    }
+}
+
+pub fn post_queries(content: &EmailContent) -> BTreeSet<PostQuery> {
+    let mut queries = BTreeSet::new();
+
+    for block in &content.blocks {
+        match block {
+            Block::Columns { columns } => columns.iter().for_each(|column| queries.extend(post_queries(column))),
+            block => queries.extend(PostQuery::of(block)),
+        }
+    }
+
+    queries
+}
+
+pub fn uses_branding(content: &EmailContent) -> bool {
     content.blocks.iter().any(|block| match block {
-        Block::Posts { .. } => true,
-        Block::Columns { columns } => columns.iter().any(has_posts),
+        Block::Logo { .. } => true,
+        Block::Columns { columns } => columns.iter().any(uses_branding),
         _ => false,
     })
 }

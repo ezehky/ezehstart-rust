@@ -3,6 +3,7 @@ pub mod activity;
 pub mod admin_roles;
 pub mod admins;
 pub mod announcements;
+pub mod branding;
 pub mod categories;
 pub mod category_batches;
 pub mod contact_locations;

@@ -9,10 +9,12 @@ use laravel::db::{self, Json};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
+use crate::actions::email_render::{self, Email, Reader, Resources, Variables};
 use crate::actions::{email_content, image_library};
+use crate::mail::SystemMail;
 use crate::models::{
     ActivityAction, ActivityLog, Block, EmailCampaign, EmailContent, EmailDesign, EmailSection, EmailSectionType,
-    EmailTemplate, User,
+    EmailTemplate, SiteConfig, SystemEmail, User,
 };
 
 pub struct SectionDraft {
@@ -143,6 +145,8 @@ pub async fn default_footer() -> laravel::Result<Option<EmailSection>> {
 pub struct TemplateDraft {
     pub name: String,
     pub description: Option<String>,
+    pub subject: Option<String>,
+    pub system_email: Option<SystemEmail>,
     pub content: EmailContent,
     pub design: EmailDesign,
     pub footer_section_id: Option<u64>,
@@ -154,12 +158,28 @@ pub async fn save_template(
     draft: TemplateDraft,
     request: &Request,
 ) -> laravel::Result<EmailTemplate> {
+    if let Some(slot) = draft.system_email {
+        let mut holder = EmailTemplate::query().filter(EmailTemplate::system_email.eq(slot));
+        if let Some(existing) = &existing {
+            holder = holder.filter(EmailTemplate::id.ne(existing.id));
+        }
+        if let Some(holder) = holder.first().await? {
+            laravel::validation::invalid!(system_email => format!(
+                "{} already stands in for this email. Take it off that one first.",
+                holder.name
+            ));
+        }
+    }
+    let subject = draft.system_email.and(draft.subject);
+
     let template = match existing {
         None => {
             let template = create!(EmailTemplate {
                 footer_section_id: draft.footer_section_id,
                 name: &draft.name,
                 description: draft.description,
+                subject: subject,
+                system_email: draft.system_email,
                 content: Json(draft.content),
                 design: Json(draft.design),
             })
@@ -178,10 +198,13 @@ pub async fn save_template(
             template
         }
         Some(mut template) => {
+            let original = serde_json::json!({ "system_email": template.system_email, "subject": template.subject });
             update!(template {
                 footer_section_id: draft.footer_section_id,
                 name: &draft.name,
                 description: draft.description,
+                subject: subject,
+                system_email: draft.system_email,
                 content: Json(draft.content),
                 design: Json(draft.design),
             })
@@ -193,6 +216,10 @@ pub async fn save_template(
             )
             .by(admin)
             .on("email_template", template.id)
+            .changes(
+                original,
+                serde_json::json!({ "system_email": template.system_email, "subject": template.subject }),
+            )
             .from(request)
             .save()
             .await?;
@@ -231,4 +258,58 @@ pub async fn record_use(template_id: u64) -> laravel::Result<()> {
     }
 
     Ok(())
+}
+
+/// The template assigned to `slot`, rendered for `user` with the email's own values, or None
+/// when the built-in email should go out: nothing assigned, or a design with no blocks yet.
+pub async fn system_mail(
+    slot: SystemEmail,
+    user: &User,
+    context: &[(&'static str, String)],
+) -> laravel::Result<Option<SystemMail>> {
+    let Some(template) = EmailTemplate::first_where(EmailTemplate::system_email.eq(slot)).await? else {
+        return Ok(None);
+    };
+    if template.content.0.blocks.is_empty() {
+        return Ok(None);
+    }
+
+    let footer = match template.footer_section_id {
+        Some(id) => EmailSection::find(id).await?.map(|section| section.content.0),
+        None => None,
+    };
+    let mut contents = vec![&template.content.0];
+    if let Some(footer) = &footer {
+        contents.push(footer);
+    }
+    let resources = Resources::load(&contents).await?;
+    let variables = context.iter().fold(
+        Variables::new(&SiteConfig::load().await?, &Reader::of(user))?,
+        |variables, (path, value)| variables.with(path, value.clone()),
+    );
+    let subject = template
+        .subject
+        .as_deref()
+        .map(str::trim)
+        .filter(|subject| !subject.is_empty())
+        .unwrap_or(slot.default_subject());
+
+    let rendered = email_render::render(
+        &Email {
+            subject,
+            preview_text: None,
+            content: &template.content.0,
+            design: &template.design.0,
+            footer: footer.as_ref(),
+        },
+        &resources,
+        &variables,
+    );
+
+    Ok(Some(SystemMail {
+        slot,
+        subject: rendered.subject,
+        text: email_render::plain_text(&rendered.html),
+        html: rendered.html,
+    }))
 }

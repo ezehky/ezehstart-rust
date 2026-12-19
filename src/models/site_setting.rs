@@ -31,6 +31,130 @@ pub struct SiteConfig {
     pub payments: Payments,
     pub mail: MailSettings,
     pub newsletter: Newsletter,
+    pub branding: Branding,
+}
+
+/// The site's marks and where it is found. Pictures are library images, recorded as usages
+/// so the library won't delete one the site still shows.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Branding {
+    pub logo: Option<u64>,
+    /// For dark backgrounds.
+    pub logo_dark: Option<u64>,
+    pub favicon: Option<u64>,
+    pub socials: Vec<SocialHandle>,
+}
+
+impl Branding {
+    pub const USAGE_TYPE: &str = "site_branding";
+
+    pub fn image_ids(&self) -> Vec<u64> {
+        [self.logo, self.logo_dark, self.favicon].into_iter().flatten().collect()
+    }
+}
+
+/// A handle as it was typed: "@someone", "someone" or a full address. `SocialPlatform::url_for`
+/// turns it into a link, so the stored value keeps whichever the admin meant.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SocialHandle {
+    pub platform: SocialPlatform,
+    pub handle: String,
+}
+
+impl SocialHandle {
+    pub fn url(&self) -> String {
+        self.platform.url_for(&self.handle)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "kebab-case")]
+pub enum SocialPlatform {
+    Facebook,
+    Instagram,
+    X,
+    Tiktok,
+    Youtube,
+    Linkedin,
+    Pinterest,
+    Telegram,
+    TelegramSupport,
+    TelegramChannel,
+    WhatsappGroup,
+    WhatsappSupport,
+    WhatsappChannel,
+}
+
+impl SocialPlatform {
+    pub const ALL: [SocialPlatform; 13] = [
+        Self::Facebook,
+        Self::Instagram,
+        Self::X,
+        Self::Tiktok,
+        Self::Youtube,
+        Self::Linkedin,
+        Self::Pinterest,
+        Self::Telegram,
+        Self::TelegramSupport,
+        Self::TelegramChannel,
+        Self::WhatsappGroup,
+        Self::WhatsappSupport,
+        Self::WhatsappChannel,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Facebook => "Facebook",
+            Self::Instagram => "Instagram",
+            Self::X => "X",
+            Self::Tiktok => "TikTok",
+            Self::Youtube => "YouTube",
+            Self::Linkedin => "LinkedIn",
+            Self::Pinterest => "Pinterest",
+            Self::Telegram => "Telegram",
+            Self::TelegramSupport => "Telegram support",
+            Self::TelegramChannel => "Telegram channel",
+            Self::WhatsappGroup => "WhatsApp group",
+            Self::WhatsappSupport => "WhatsApp support",
+            Self::WhatsappChannel => "WhatsApp channel",
+        }
+    }
+
+    /// The icon file under `public/images/socials`, shared by the platform's variants.
+    pub fn icon(self) -> &'static str {
+        match self {
+            Self::Facebook => "facebook",
+            Self::Instagram => "instagram",
+            Self::X => "x",
+            Self::Tiktok => "tiktok",
+            Self::Youtube => "youtube",
+            Self::Linkedin => "linkedin",
+            Self::Pinterest => "pinterest",
+            Self::Telegram | Self::TelegramSupport | Self::TelegramChannel => "telegram",
+            Self::WhatsappGroup | Self::WhatsappSupport | Self::WhatsappChannel => "whatsapp",
+        }
+    }
+
+    pub fn url_for(self, handle: &str) -> String {
+        let handle = handle.trim();
+        if handle.starts_with("https://") || handle.starts_with("http://") {
+            return handle.to_owned();
+        }
+
+        let handle = handle.trim_start_matches(['@', '/']);
+        match self {
+            Self::Facebook => format!("https://facebook.com/{handle}"),
+            Self::Instagram => format!("https://instagram.com/{handle}"),
+            Self::X => format!("https://x.com/{handle}"),
+            Self::Tiktok => format!("https://tiktok.com/@{handle}"),
+            Self::Youtube => format!("https://youtube.com/@{handle}"),
+            Self::Linkedin => format!("https://linkedin.com/in/{handle}"),
+            Self::Pinterest => format!("https://pinterest.com/{handle}"),
+            Self::Telegram | Self::TelegramSupport | Self::TelegramChannel => format!("https://t.me/{handle}"),
+            Self::WhatsappGroup | Self::WhatsappSupport | Self::WhatsappChannel => format!("https://wa.me/{handle}"),
+        }
+    }
 }
 
 /// Where outgoing mail goes and who it comes from. Only the choice lives here: each provider's

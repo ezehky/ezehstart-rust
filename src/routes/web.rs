@@ -609,6 +609,13 @@ fn admin_routes(route: &mut Router) {
         .middleware(gate("marketing.templates", Full));
 
     route
+        .get("/branding", admin::branding::edit)
+        .middleware(gate("config.site", View));
+    route
+        .put("/branding", admin::branding::update)
+        .middleware(gate("config.site", Modify));
+
+    route
         .get("/settings", admin::site_settings::edit)
         .middleware(gate("config.site", View));
     route

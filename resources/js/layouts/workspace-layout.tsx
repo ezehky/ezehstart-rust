@@ -7,6 +7,7 @@ import {
     Layers,
     Mail,
     Megaphone,
+    Palette,
     MailPlus,
     LayoutTemplate,
     Send,
@@ -89,6 +90,7 @@ const adminNavigation: NavItem[] = [
     { title: 'Currencies', href: '/app-splash/currencies', icon: Coins, gate: 'config.currencies' },
     { title: 'File storage', href: '/app-splash/file-storage', icon: Cloud, gate: 'config.file-storage' },
     { title: 'Email settings', href: '/app-splash/email-delivery', icon: Send, gate: 'config.email-settings' },
+    { title: 'Branding', href: '/app-splash/branding', icon: Palette, gate: 'config.site' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
 ];
 

@@ -9,10 +9,10 @@ use laravel::prelude::*;
 
 use serde_json::json;
 
-use crate::actions::{OneTimeCode, policies};
+use crate::actions::{OneTimeCode, email_templates, policies};
 use crate::http::handlers::{auth::email_verification, dashboard};
 use crate::mail::Welcome;
-use crate::models::{ActivityAction, ActivityLog, SiteConfig, User};
+use crate::models::{ActivityAction, ActivityLog, SiteConfig, SystemEmail, User};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -77,14 +77,29 @@ pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redire
         false => None,
     };
 
-    mail::to(&user)
-        .send(Welcome {
-            app_name: config.general.name.clone(),
-            name: user.name.clone(),
-            code: code.clone(),
-            minutes: verification.lifetime_minutes(),
-        })
-        .await?;
+    let redesigned = email_templates::system_mail(
+        SystemEmail::Welcome,
+        &user,
+        &[
+            ("welcome.code", code.clone().unwrap_or_default()),
+            ("welcome.expires_minutes", verification.lifetime_minutes().to_string()),
+            ("welcome.dashboard_url", route!(dashboard::show)?.to_string()),
+        ],
+    )
+    .await?;
+    match redesigned {
+        Some(redesigned) => mail::to(&user).send(redesigned).await?,
+        None => {
+            mail::to(&user)
+                .send(Welcome {
+                    app_name: config.general.name.clone(),
+                    name: user.name.clone(),
+                    code: code.clone(),
+                    minutes: verification.lifetime_minutes(),
+                })
+                .await?
+        }
+    };
 
     Ok(match code {
         Some(_) => redirect!(email_verification::show),
