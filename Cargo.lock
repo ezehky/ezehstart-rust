@@ -1545,6 +1545,8 @@ name = "ezehstart-rust"
 version = "0.1.0"
 dependencies = [
  "ammonia",
+ "hex",
+ "hmac",
  "image",
  "laravel-rust",
  "mimalloc",
@@ -1552,6 +1554,7 @@ dependencies = [
  "rust_xlsxwriter",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
  "tokio",
  "totp-rs",

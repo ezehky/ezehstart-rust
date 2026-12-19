@@ -36,6 +36,8 @@ interface Row {
     status: TransactionStatus;
     status_label: string;
     is_pending: boolean;
+    /** Minor units still refundable, or null when the row can't be refunded. */
+    refundable: number | null;
     created_at: string;
 }
 
@@ -70,6 +72,7 @@ export default function Transactions({
     const money = useMoney();
     const [settling, setSettling] = useState<Row | null>(null);
     const [adjusting, setAdjusting] = useState(false);
+    const [refunding, setRefunding] = useState<Row | null>(null);
     const set = (key: keyof Filters, value: string | null) => visitListing(url, { ...filters, [key]: value }, table);
     const label = <T extends string>(options: Option<T>[], value: T) =>
         options.find((option) => option.value === value)?.label ?? value;
@@ -174,6 +177,11 @@ export default function Transactions({
                                             Settle
                                         </Button>
                                     )}
+                                    {row.refundable !== null && covers(access, 'create') && (
+                                        <Button size="sm" variant="outline" onClick={() => setRefunding(row)}>
+                                            Refund
+                                        </Button>
+                                    )}
                                 </div>
                             );
                         case 'created_at':
@@ -186,6 +194,7 @@ export default function Transactions({
 
             {settling && <SettleDialog transaction={settling} onClose={() => setSettling(null)} />}
             {adjusting && <AdjustmentDialog onClose={() => setAdjusting(false)} />}
+            {refunding && <RefundDialog transaction={refunding} onClose={() => setRefunding(null)} />}
         </WorkspaceLayout>
     );
 }
@@ -362,6 +371,64 @@ function AdjustmentDialog({ onClose }: { onClose: () => void }) {
                         </Button>
                         <Button type="submit" disabled={form.processing}>
                             Record adjustment
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function RefundDialog({ transaction, onClose }: { transaction: Row; onClose: () => void }) {
+    const money = useMoney();
+    const left = transaction.refundable ?? 0;
+    const form = useForm({ amount: (left / 100).toFixed(2), reason: '' });
+
+    function submit(event: React.FormEvent) {
+        event.preventDefault();
+        form.post(`${url}/${transaction.id}/refunds`, { preserveScroll: true, onSuccess: onClose });
+    }
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <form onSubmit={submit} className="grid gap-5">
+                    <DialogHeader>
+                        <DialogTitle>Refund {transaction.reference}</DialogTitle>
+                        <DialogDescription>
+                            Up to {money(left)} can still be returned to {transaction.user?.name ?? 'the member'}. It
+                            goes back through{' '}
+                            {transaction.via === 'Bank transfer'
+                                ? 'a bank transfer you make by hand'
+                                : 'the provider that took it'}
+                            , and a deposit's refund comes out of their balance.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <Field label="Amount in the default currency" htmlFor="refund_amount" error={form.errors.amount}>
+                        <Input
+                            id="refund_amount"
+                            inputMode="decimal"
+                            value={form.data.amount}
+                            onChange={(event) => form.setData('amount', event.target.value)}
+                            required
+                        />
+                    </Field>
+                    <Field label="Reason" htmlFor="refund_reason" error={form.errors.reason}>
+                        <Input
+                            id="refund_reason"
+                            maxLength={255}
+                            placeholder="Customer asked to cancel"
+                            value={form.data.reason}
+                            onChange={(event) => form.setData('reason', event.target.value)}
+                            required
+                        />
+                    </Field>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={onClose}>
+                            Cancel
+                        </Button>
+                        <Button type="submit" variant="destructive" disabled={form.processing}>
+                            Send refund
                         </Button>
                     </DialogFooter>
                 </form>

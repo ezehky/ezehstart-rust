@@ -1,12 +1,24 @@
-import { router, usePage } from '@inertiajs/react';
-import { Hourglass, Wallet } from 'lucide-react';
+import { router, useForm, usePage } from '@inertiajs/react';
+import { Hourglass, Plus, Wallet } from 'lucide-react';
+import { useState } from 'react';
 
 import { formatDate } from '@/components/activity-list';
 import { DataTable, SearchFilter, SelectFilter, visitListing, type TableState } from '@/components/data-table';
+import { Field } from '@/components/field';
 import { selectClass } from '@/components/library/visibility-fields';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import WorkspaceLayout from '@/layouts/workspace-layout';
 import { useMoney } from '@/lib/money';
 import type { Currency, Paginated, SharedProps, TransactionGroup, TransactionStatus } from '@/types';
@@ -32,6 +44,7 @@ interface Filters {
 }
 
 type Option<T> = { value: T; label: string };
+type Vendor = { key: string; label: string };
 
 const url = '/app/transactions';
 
@@ -41,6 +54,7 @@ export default function Transactions({
     balance,
     pending,
     currencies,
+    vendors,
     statuses,
     groups,
     table,
@@ -50,12 +64,14 @@ export default function Transactions({
     balance: number;
     pending: number;
     currencies: Currency[];
+    vendors: Vendor[];
     statuses: Option<TransactionStatus>[];
     groups: Option<TransactionGroup>[];
     table: TableState;
 }) {
     const { currency } = usePage<SharedProps>().props;
     const money = useMoney();
+    const [depositing, setDepositing] = useState(false);
     const set = (key: keyof Filters, value: string | null) => visitListing(url, { ...filters, [key]: value }, table);
     const label = <T extends string>(options: Option<T>[], value: T) =>
         options.find((option) => option.value === value)?.label ?? value;
@@ -70,23 +86,30 @@ export default function Transactions({
                 title="Transactions"
                 description="Every credit and debit on your account. Amounts awaiting review don't count toward your balance until they are confirmed."
                 actions={
-                    currencies.length > 1 && (
-                        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                            Show amounts in
-                            <select
-                                aria-label="Display currency"
-                                className={selectClass}
-                                value={currency.id ?? ''}
-                                onChange={(event) => chooseCurrency(event.target.value)}
-                            >
-                                {currencies.map((option) => (
-                                    <option key={option.code} value={option.id ?? ''}>
-                                        {option.code} ({option.symbol})
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                    )
+                    <div className="flex flex-wrap items-center gap-3">
+                        {currencies.length > 1 && (
+                            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                                Show amounts in
+                                <select
+                                    aria-label="Display currency"
+                                    className={selectClass}
+                                    value={currency.id ?? ''}
+                                    onChange={(event) => chooseCurrency(event.target.value)}
+                                >
+                                    {currencies.map((option) => (
+                                        <option key={option.code} value={option.id ?? ''}>
+                                            {option.code} ({option.symbol})
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        )}
+                        {vendors.length > 0 && (
+                            <Button onClick={() => setDepositing(true)}>
+                                <Plus /> Add funds
+                            </Button>
+                        )}
+                    </div>
                 }
             />
 
@@ -180,6 +203,67 @@ export default function Transactions({
                     }
                 }}
             />
+
+            {depositing && <DepositDialog vendors={vendors} onClose={() => setDepositing(false)} />}
         </WorkspaceLayout>
+    );
+}
+
+function DepositDialog({ vendors, onClose }: { vendors: Vendor[]; onClose: () => void }) {
+    const form = useForm({ amount: '', vendor: vendors[0]?.key ?? '' });
+
+    function submit(event: React.FormEvent) {
+        event.preventDefault();
+        form.post('/app/deposits', { preserveScroll: true });
+    }
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent>
+                <form onSubmit={submit} className="grid gap-5">
+                    <DialogHeader>
+                        <DialogTitle>Add funds</DialogTitle>
+                        <DialogDescription>
+                            You'll finish paying on the provider's page. Your balance updates once they confirm the
+                            payment.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <Field label="Amount" htmlFor="amount" error={form.errors.amount}>
+                        <Input
+                            id="amount"
+                            inputMode="decimal"
+                            placeholder="0.00"
+                            value={form.data.amount}
+                            onChange={(event) => form.setData('amount', event.target.value)}
+                            required
+                        />
+                    </Field>
+                    {vendors.length > 1 && (
+                        <Field label="Pay with" htmlFor="vendor" error={form.errors.vendor}>
+                            <select
+                                id="vendor"
+                                className={selectClass}
+                                value={form.data.vendor}
+                                onChange={(event) => form.setData('vendor', event.target.value)}
+                            >
+                                {vendors.map((vendor) => (
+                                    <option key={vendor.key} value={vendor.key}>
+                                        {vendor.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </Field>
+                    )}
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={onClose}>
+                            Cancel
+                        </Button>
+                        <Button type="submit" disabled={form.processing}>
+                            Continue to payment
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }

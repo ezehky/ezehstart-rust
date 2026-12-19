@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::actions::ledger::money;
+use crate::actions::refunds;
 use crate::models::{Transaction, TransactionGroup, TransactionStatus, User};
 use crate::tables::{self, Column, ExportOptions, Selection, Table, TableState};
 
@@ -40,7 +41,19 @@ pub async fn index(
         .paginate(20)
         .await?
         .with_query_string();
-    let transactions = page.map(|transaction| row(&transaction));
+    // What each row may still return, worked out before mapping: the map can't await...
+    let mut refundable = std::collections::HashMap::new();
+    for transaction in page.items() {
+        if refunds::is_refundable(transaction).await? {
+            refundable.insert(transaction.id, refunds::refundable_amount(transaction).await?);
+        }
+    }
+
+    let transactions = page.map(|transaction| {
+        let mut row = row(&transaction);
+        row["refundable"] = json!(refundable.get(&transaction.id));
+        row
+    });
 
     let metrics = json!({
         "queued": Transaction::query()

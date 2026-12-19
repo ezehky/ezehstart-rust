@@ -19,6 +19,8 @@ pub fn configure() -> ApplicationBuilder {
             ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),
             ("OTEL_SDK_DISABLED", "true"),
+            ("PAYMENTS_WEBHOOK_VERIFY_SIGNATURE", "true"),
+            ("PAYSTACK_SECRET_KEY", ""),
             ("QUEUE_CONNECTION", "sync"),
             ("R2_ACCESS_KEY_ID", ""),
             ("R2_SECRET_ACCESS_KEY", ""),
@@ -28,6 +30,8 @@ pub fn configure() -> ApplicationBuilder {
             ("SEARCH_ENGINE", "database"),
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
+            ("STRIPE_SECRET_KEY", ""),
+            ("STRIPE_WEBHOOK_SECRET", ""),
             ("WORKFLOW_STORE", "memory"),
         ])
         .refresh_database()

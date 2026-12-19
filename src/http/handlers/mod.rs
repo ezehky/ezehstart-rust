@@ -5,4 +5,5 @@ pub mod dashboard;
 pub mod impersonation;
 pub mod library;
 pub mod member;
+pub mod payments;
 pub mod site;

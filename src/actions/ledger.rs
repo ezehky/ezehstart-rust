@@ -139,27 +139,9 @@ pub async fn settle(
         _ => invalid!(status => "Choose confirm or reject."),
     };
 
-    let settled = db::transaction_with_attempts(ATTEMPTS, async |_| {
-        let claimed = update!(Transaction::query()
-            .filter(Transaction::id.eq(transaction.id))
-            .filter(Transaction::status.is_in([TransactionStatus::Queued, TransactionStatus::Processing])) {
-            status,
-        })
-        .await?;
-
-        if claimed == 0 {
-            invalid!(status => "This transaction has already been settled.");
-        }
-
-        let settled = Transaction::find_or_fail(transaction.id).await?;
-
-        if moves_balance(&settled) {
-            snapshot(&settled).await?;
-        }
-
-        Ok(settled)
-    })
-    .await?;
+    let Some(settled) = claim(transaction.id, status).await? else {
+        invalid!(status => "This transaction has already been settled.");
+    };
 
     let verb = if status == TransactionStatus::Confirmed {
         "Confirmed"
@@ -180,6 +162,33 @@ pub async fn settle(
         .await?;
 
     Ok(settled)
+}
+
+/// Move a pending row to a final state, as the system: a gateway's answer, a refund settling.
+/// The claim is a conditional update on the pending statuses, so of two answers arriving at
+/// once only one moves the row. None when the row was no longer pending.
+pub async fn claim(transaction_id: u64, status: TransactionStatus) -> laravel::Result<Option<Transaction>> {
+    db::transaction_with_attempts(ATTEMPTS, async |_| {
+        let claimed = update!(Transaction::query()
+            .filter(Transaction::id.eq(transaction_id))
+            .filter(Transaction::status.is_in([TransactionStatus::Queued, TransactionStatus::Processing])) {
+            status,
+        })
+        .await?;
+
+        if claimed == 0 {
+            return Ok(None);
+        }
+
+        let settled = Transaction::find_or_fail(transaction_id).await?;
+
+        if moves_balance(&settled) {
+            snapshot(&settled).await?;
+        }
+
+        Ok(Some(settled))
+    })
+    .await
 }
 
 /// A correction by an administrator. A debit never takes the balance below zero: an

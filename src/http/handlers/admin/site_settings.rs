@@ -128,6 +128,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             convert_to_webp: form.convert_to_webp,
         },
         storage: original.storage.clone(),
+        payments: original.payments.clone(),
     };
 
     config.save().await?;

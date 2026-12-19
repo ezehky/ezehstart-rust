@@ -28,6 +28,35 @@ pub struct SiteConfig {
     pub site: Site,
     pub uploads: Uploads,
     pub storage: Storage,
+    pub payments: Payments,
+}
+
+/// What a checkout adds on top of a purchase. Keyed by `PaymentVendor::key`; a vendor with no
+/// entry charges nothing, which is every vendor until an owner sets a fee.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Payments {
+    pub fees: std::collections::BTreeMap<String, FeeTerms>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FeeTerms {
+    /// Hundredths of a percent, so 1.5% is 150 and the sum stays in integers.
+    pub percent_bps: u32,
+    /// Minor units of the default currency.
+    pub flat: u64,
+    /// The most the fee may come to, in minor units. Zero means no cap.
+    pub cap: u64,
+}
+
+impl FeeTerms {
+    pub fn fee_for(&self, amount: u64) -> u64 {
+        let percent = ((u128::from(amount) * u128::from(self.percent_bps) + 5_000) / 10_000) as u64;
+        let fee = percent.saturating_add(self.flat);
+
+        if self.cap > 0 { fee.min(self.cap) } else { fee }
+    }
 }
 
 /// Where new uploads go. Only the switch and the public address live here; the keys stay

@@ -18,6 +18,15 @@ pub async fn active() -> laravel::Result<Vec<Currency>> {
         .await
 }
 
+/// The code the ledger is kept in, and what a vendor is asked to charge in.
+pub async fn default_code() -> laravel::Result<String> {
+    Ok(Currency::query()
+        .filter(Currency::is_default.eq(true))
+        .first()
+        .await?
+        .map_or_else(|| "NGN".to_owned(), |currency| currency.code))
+}
+
 /// The viewer's currency as the frontend formats with it: the account's pick when it is still
 /// switched on, otherwise the default. The default is stored as no pick at all, so a later
 /// change of default carries the account along.

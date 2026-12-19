@@ -1,6 +1,7 @@
 mod accounts;
 mod blog;
 mod inspire;
+mod payments;
 
 use laravel::schedule::{self, Schedule};
 
@@ -27,5 +28,9 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .command("blog:publish-scheduled")
         .every_minute()
+        .without_overlapping();
+    schedule
+        .command("payments:reconcile")
+        .every_ten_minutes()
         .without_overlapping();
 }

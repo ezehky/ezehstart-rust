@@ -1,8 +1,8 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::{LimitUploads, Timeout, ValidateSignature};
+use laravel::http::middleware::{LimitUploads, PreventRequestForgery, Timeout, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{account, admin, auth, dashboard, impersonation, library, member, site};
+use crate::http::handlers::{account, admin, auth, dashboard, impersonation, library, member, payments, site};
 use crate::http::middleware::{gate, not_impersonating, workspace};
 use crate::models::{GateAccess, PolicyType, UserType};
 
@@ -35,6 +35,13 @@ pub fn routes(route: &mut Router) {
         route.get("/two-factor-challenge", auth::two_factor_challenge::create);
         route.post("/two-factor-challenge", auth::two_factor_challenge::store);
     });
+
+    // The vendor sends the customer back here; the session may have lapsed during a long checkout...
+    route.get("/payments/{vendor}/callback/{reference}", payments::callbacks::show);
+    // Signed by the vendor rather than carrying a CSRF token...
+    route
+        .post("/webhooks/payments/{vendor}", payments::webhooks::store)
+        .without_middleware::<PreventRequestForgery>();
 
     // Outside every group: the link has to work straight from the email, signed in or not...
     route
@@ -80,6 +87,8 @@ pub fn routes(route: &mut Router) {
                 route.put("/video-folders/{video_folder}", library::video_folders::update);
                 route.delete("/video-folders/{video_folder}", library::video_folders::destroy);
                 route.post("/consents", account::consents::store);
+                // An impersonating admin never pays from somebody else's account...
+                route.post("/deposits", member::deposits::store);
                 route.get("/delete-account", account::deletion::edit);
                 route.post("/delete-account", account::deletion::store);
                 route.delete("/delete-account", account::deletion::destroy);
@@ -374,6 +383,22 @@ fn admin_routes(route: &mut Router) {
     route
         .post("/transaction-adjustments", admin::transaction_adjustments::store)
         .middleware(gate("finance.transactions", Create));
+    route
+        .post("/transactions/{transaction}/refunds", admin::refunds::store)
+        .middleware(gate("finance.transactions", Create));
+
+    route
+        .get("/payments", admin::payments::index)
+        .middleware(gate("finance.payments", View));
+    route
+        .put("/payment-fees/{vendor}", admin::payment_fees::update)
+        .middleware(gate("finance.payments", Modify));
+    route
+        .post(
+            "/payment-webhooks/{payment_webhook}/retries",
+            admin::webhook_retries::store,
+        )
+        .middleware(gate("finance.payments", Modify));
 
     route
         .get("/currencies", admin::currencies::index)

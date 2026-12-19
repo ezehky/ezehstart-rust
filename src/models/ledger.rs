@@ -5,7 +5,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::models::User;
+use crate::models::{TransactionGateway, User};
 
 /// Rates are whole hundred-millionths, so the default currency's rate is exactly this.
 pub const RATE_SCALE: u64 = 100_000_000;
@@ -211,6 +211,8 @@ pub struct Transaction {
     pub charges: HasMany<TransactionCharge>,
     #[has_one]
     pub meta: HasOne<TransactionMeta>,
+    #[has_one]
+    pub gateway: HasOne<TransactionGateway>,
 }
 
 impl Transaction {

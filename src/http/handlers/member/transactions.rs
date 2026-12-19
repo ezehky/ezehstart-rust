@@ -5,8 +5,8 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::actions::currencies;
 use crate::actions::ledger::{self, money};
+use crate::actions::{currencies, gateways, impersonation};
 use crate::models::{Transaction, TransactionGroup, TransactionStatus, User};
 use crate::tables::{self, Column, ExportOptions, Selection, Table, TableState};
 
@@ -33,8 +33,18 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(filters): Query<Filters>,
     Query(state): Query<TableState>,
+    session: Session,
 ) -> laravel::Result<Page> {
     let table = Table::new("statement", COLUMNS, state, &user);
+    // An impersonating admin sees the statement but never pays from it...
+    let vendors: Vec<Value> = if impersonation::is_impersonating(&session) {
+        Vec::new()
+    } else {
+        gateways::available()
+            .into_iter()
+            .map(|vendor| json!({ "key": vendor.key(), "label": vendor.label() }))
+            .collect()
+    };
     let page = table
         .apply(listing(&user, &filters), "created_at")
         .with(Transaction::balance)
@@ -57,6 +67,7 @@ pub async fn index(
                 .count()
                 .await?,
             currencies,
+            vendors,
             statuses => TransactionStatus::ALL
                 .map(|status| json!({ "value": status, "label": status.label() })),
             groups => TransactionGroup::ALL.map(|group| json!({ "value": group, "label": group.label() })),
