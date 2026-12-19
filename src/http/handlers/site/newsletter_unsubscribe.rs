@@ -11,7 +11,10 @@ pub async fn show(Params(email): Params<String>) -> laravel::Result<Page> {
 
     head::merge(Head::new().title("Unsubscribed").hidden_from_robots());
 
-    Ok(inertia::render("site/Unsubscribed", props! { email => subscriber.email }))
+    Ok(inertia::render(
+        "site/Unsubscribed",
+        props! { email => subscriber.email },
+    ))
 }
 
 /// One-click unsubscribe (RFC 8058): the mail client posts to the List-Unsubscribe address.

@@ -17,17 +17,11 @@ pub fn routes(route: &mut Router) {
     route.post("/newsletter", site::newsletter_subscriptions::store);
     // Signed, and outside every group so it works straight from the inbox...
     route
-        .get(
-            "/newsletter/unsubscribe/{email}",
-            site::newsletter_unsubscribe::show,
-        )
+        .get("/newsletter/unsubscribe/{email}", site::newsletter_unsubscribe::show)
         .middleware(ValidateSignature);
     // One-click unsubscribe: the mail client posts without a CSRF token.
     route
-        .post(
-            "/newsletter/unsubscribe/{email}",
-            site::newsletter_unsubscribe::store,
-        )
+        .post("/newsletter/unsubscribe/{email}", site::newsletter_unsubscribe::store)
         .middleware(ValidateSignature)
         .without_middleware::<PreventRequestForgery>();
 
@@ -555,16 +549,25 @@ fn admin_routes(route: &mut Router) {
         .delete("/campaigns/{email_campaign}", admin::email_campaigns::destroy)
         .middleware(gate("marketing.campaigns", Full));
     route
-        .post("/campaigns/{email_campaign}/schedule", admin::email_campaign_schedules::store)
+        .post(
+            "/campaigns/{email_campaign}/schedule",
+            admin::email_campaign_schedules::store,
+        )
         .middleware(gate("marketing.campaigns", Modify));
     route
-        .delete("/campaigns/{email_campaign}/schedule", admin::email_campaign_schedules::destroy)
+        .delete(
+            "/campaigns/{email_campaign}/schedule",
+            admin::email_campaign_schedules::destroy,
+        )
         .middleware(gate("marketing.campaigns", Modify));
     route
         .post("/campaigns/{email_campaign}/tests", admin::email_campaign_tests::store)
         .middleware(gate("marketing.campaigns", Modify));
     route
-        .post("/campaigns/{email_campaign}/copies", admin::email_campaign_copies::store)
+        .post(
+            "/campaigns/{email_campaign}/copies",
+            admin::email_campaign_copies::store,
+        )
         .middleware(gate("marketing.campaigns", Create));
     // Read-only, but the unsaved content is too large for a query string.
     route
@@ -607,6 +610,13 @@ fn admin_routes(route: &mut Router) {
     route
         .delete("/email-sections/{email_section}", admin::email_sections::destroy)
         .middleware(gate("marketing.templates", Full));
+
+    route
+        .get("/brand-colour", admin::brand_colour::edit)
+        .middleware(gate("config.brand-colour", View));
+    route
+        .put("/brand-colour", admin::brand_colour::update)
+        .middleware(gate("config.brand-colour", Modify));
 
     route
         .get("/branding", admin::branding::edit)

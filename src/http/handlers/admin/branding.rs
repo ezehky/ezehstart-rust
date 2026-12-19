@@ -4,9 +4,7 @@ use laravel::validation::invalid;
 use serde_json::{Value, json};
 
 use crate::actions::image_library;
-use crate::models::{
-    ActivityAction, ActivityLog, Branding, Image, SiteConfig, SocialHandle, SocialPlatform, User,
-};
+use crate::models::{ActivityAction, ActivityLog, Branding, Image, SiteConfig, SocialHandle, SocialPlatform, User};
 
 #[laravel::input]
 pub struct HandleInput {
@@ -36,7 +34,10 @@ pub async fn edit() -> laravel::Result<Page> {
     let ids = branding.image_ids();
     if !ids.is_empty() {
         for image in Image::query().filter(Image::id.is_in(ids)).get().await? {
-            images.insert(image.id.to_string(), json!({ "title": image.title, "url": image.url().await? }));
+            images.insert(
+                image.id.to_string(),
+                json!({ "title": image.title, "url": image.url().await? }),
+            );
         }
     }
     let platforms: Vec<Value> = SocialPlatform::ALL
@@ -44,7 +45,10 @@ pub async fn edit() -> laravel::Result<Page> {
         .map(|platform| json!({ "value": platform, "label": platform.label() }))
         .collect();
 
-    Ok(inertia::render("admin/Branding", props! { branding, images, platforms }))
+    Ok(inertia::render(
+        "admin/Branding",
+        props! { branding, images, platforms },
+    ))
 }
 
 pub async fn update(Authenticated(admin): Authenticated<User>, request: Request) -> laravel::Result<Redirect> {
@@ -80,7 +84,10 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
     if config.branding != original {
         ActivityLog::entry(ActivityAction::SettingsUpdate, "Updated the logo and social links.")
             .by(&admin)
-            .changes(serde_json::to_value(&original)?, serde_json::to_value(&config.branding)?)
+            .changes(
+                serde_json::to_value(&original)?,
+                serde_json::to_value(&config.branding)?,
+            )
             .from(&request)
             .save()
             .await?;

@@ -2,9 +2,9 @@ use app::actions::email_render::{self, Email, Reader, Resources, Variables};
 use app::actions::email_templates;
 use app::mail::{SystemMail, Welcome};
 use app::models::{
-    Align, Block, Branding, CardLayout, Category, EmailContent, EmailDesign, EmailTemplate, GateAccess, Image,
-    ImageUsage, IconVariant, LogoVariant, Post, PostsMode, Role, SiteConfig, SocialHandle, SocialLink,
-    SocialPlatform, SocialSource, SocialStyle, SystemEmail, User,
+    Align, Block, Branding, CardLayout, Category, EmailContent, EmailDesign, EmailTemplate, GateAccess, IconVariant,
+    Image, ImageUsage, LogoVariant, Post, PostsMode, Role, SiteConfig, SocialHandle, SocialLink, SocialPlatform,
+    SocialSource, SocialStyle, SystemEmail, User,
 };
 use laravel::db::Json;
 use laravel::mail;
@@ -173,8 +173,16 @@ async fn branding_records_its_pictures_and_needs_the_site_gate(app: Application)
     let logo = Image::factory().create().await?;
     let form = json!({ "logo": logo.id, "socials": [{ "platform": "x", "handle": "@ezeh" }] });
 
-    app.put("/app-splash/branding").acting_as(&viewer).json(form.clone()).await.assert_forbidden();
-    app.put("/app-splash/branding").acting_as(&editor).json(form).await.assert_redirect();
+    app.put("/app-splash/branding")
+        .acting_as(&viewer)
+        .json(form.clone())
+        .await
+        .assert_forbidden();
+    app.put("/app-splash/branding")
+        .acting_as(&editor)
+        .json(form)
+        .await
+        .assert_redirect();
 
     let branding = SiteConfig::load().await?.branding;
     assert_eq!(branding.logo, Some(logo.id));
@@ -263,7 +271,11 @@ async fn a_slot_has_one_template(app: Application) -> laravel::Result<()> {
         .await
         .assert_invalid(&["system_email"]);
 
-    assert!(email_templates::system_mail(SystemEmail::InactivityReminder, &admin, &[]).await?.is_none());
+    assert!(
+        email_templates::system_mail(SystemEmail::InactivityReminder, &admin, &[])
+            .await?
+            .is_none()
+    );
 
     Ok(())
 }

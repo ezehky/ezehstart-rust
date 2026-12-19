@@ -263,6 +263,7 @@ async fn every_screen_renders_its_page(app: Application) -> laravel::Result<()> 
         ("/app-splash/announcements", "admin/Announcements"),
         ("/app-splash/campaigns", "admin/campaigns/Index"),
         ("/app-splash/campaigns/create", "admin/campaigns/Edit"),
+        ("/app-splash/brand-colour", "admin/BrandColour"),
         ("/app-splash/email-templates", "admin/campaigns/Templates"),
         ("/app-splash/email-templates/create", "admin/campaigns/TemplateEdit"),
         ("/app-splash/email-sections", "admin/campaigns/Sections"),

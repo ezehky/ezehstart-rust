@@ -20,9 +20,9 @@ use crate::actions::email_render::{self, Email, Reader, Resources, Variables};
 use crate::actions::{email_content, email_templates, image_library, mail_delivery, newsletter};
 use crate::mail::CampaignMail;
 use crate::models::{
-    ActivityAction, ActivityLog, CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignRecipient,
-    EmailContent, EmailDesign, EmailSection, NewsletterSubscriber, RecipientStatus, Recurrence, SiteConfig, User,
-    UserStatus, UserType,
+    ActivityAction, ActivityLog, CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignRecipient, EmailContent,
+    EmailDesign, EmailSection, NewsletterSubscriber, RecipientStatus, Recurrence, SiteConfig, User, UserStatus,
+    UserType,
 };
 
 pub const CHUNK: u64 = 200;
@@ -100,9 +100,7 @@ pub async fn audience(campaign: &EmailCampaign) -> laravel::Result<Vec<(String, 
         }
         CampaignAudience::Members => {
             for member in User::query()
-                .filter(
-                    User::user_type.eq(UserType::User) & User::is_live() & User::status.eq(UserStatus::Active),
-                )
+                .filter(User::user_type.eq(UserType::User) & User::is_live() & User::status.eq(UserStatus::Active))
                 .order_by(User::id)
                 .get()
                 .await?
@@ -117,7 +115,10 @@ pub async fn audience(campaign: &EmailCampaign) -> laravel::Result<Vec<(String, 
                 false => User::query().filter(User::email.is_in(emails.clone())).get().await?,
             };
             for email in emails {
-                let user_id = members.iter().find(|member| member.email == email).map(|member| member.id);
+                let user_id = members
+                    .iter()
+                    .find(|member| member.email == email)
+                    .map(|member| member.id);
                 add(email, user_id);
             }
         }
@@ -389,12 +390,15 @@ pub async fn delete(admin: &User, campaign: EmailCampaign, request: &Request) ->
     image_library::sync_usages(EmailCampaign::USAGE_TYPE, id, "content", &[]).await?;
     campaign.delete().await?;
 
-    ActivityLog::entry(ActivityAction::EmailCampaignDelete, format!("Deleted the campaign {name}."))
-        .by(admin)
-        .on("email_campaign", id)
-        .from(request)
-        .save()
-        .await?;
+    ActivityLog::entry(
+        ActivityAction::EmailCampaignDelete,
+        format!("Deleted the campaign {name}."),
+    )
+    .by(admin)
+    .on("email_campaign", id)
+    .from(request)
+    .save()
+    .await?;
 
     Ok(())
 }
@@ -582,7 +586,11 @@ async fn start(mut campaign: EmailCampaign) -> laravel::Result<bool> {
 
     ActivityLog::entry(
         ActivityAction::EmailCampaignSend,
-        format!("Started sending the campaign {} to {} address(es).", campaign.name, people.len()),
+        format!(
+            "Started sending the campaign {} to {} address(es).",
+            campaign.name,
+            people.len()
+        ),
     )
     .on("email_campaign", campaign.id)
     .save()
@@ -668,7 +676,11 @@ async fn finish(campaign: EmailCampaign) -> laravel::Result<bool> {
         )
         .exists()
         .await?;
-    let status = if reached { CampaignStatus::Sent } else { CampaignStatus::Failed };
+    let status = if reached {
+        CampaignStatus::Sent
+    } else {
+        CampaignStatus::Failed
+    };
 
     let claimed = update!(EmailCampaign::query().filter(
         EmailCampaign::id.eq(campaign.id) & EmailCampaign::status.eq(CampaignStatus::Sending)
@@ -729,7 +741,11 @@ pub async fn next_occurrence(campaign: &EmailCampaign) -> laravel::Result<Option
 
     ActivityLog::entry(
         ActivityAction::EmailCampaignSchedule,
-        format!("Scheduled the next {} run of {}.", campaign.recurrence.label().to_lowercase(), campaign.name),
+        format!(
+            "Scheduled the next {} run of {}.",
+            campaign.recurrence.label().to_lowercase(),
+            campaign.name
+        ),
     )
     .on("email_campaign", occurrence.id)
     .save()

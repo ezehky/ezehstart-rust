@@ -8,6 +8,7 @@ import {
     Mail,
     Megaphone,
     Palette,
+    Paintbrush,
     MailPlus,
     LayoutTemplate,
     Send,
@@ -91,6 +92,7 @@ const adminNavigation: NavItem[] = [
     { title: 'File storage', href: '/app-splash/file-storage', icon: Cloud, gate: 'config.file-storage' },
     { title: 'Email settings', href: '/app-splash/email-delivery', icon: Send, gate: 'config.email-settings' },
     { title: 'Branding', href: '/app-splash/branding', icon: Palette, gate: 'config.site' },
+    { title: 'Brand colour', href: '/app-splash/brand-colour', icon: Paintbrush, gate: 'config.brand-colour' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
 ];
 

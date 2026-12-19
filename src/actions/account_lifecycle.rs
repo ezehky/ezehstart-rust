@@ -58,7 +58,10 @@ pub async fn warn_unverified(user: &User, config: &SiteConfig) -> laravel::Resul
         let redesigned = email_templates::system_mail(
             SystemEmail::UnverifiedWarning,
             user,
-            &[("unverified.days_left", days.to_string()), ("unverified.verify_url", url.clone())],
+            &[
+                ("unverified.days_left", days.to_string()),
+                ("unverified.verify_url", url.clone()),
+            ],
         )
         .await?;
         match redesigned {
@@ -134,7 +137,10 @@ pub async fn remind_inactive(user: &User, config: &SiteConfig) -> laravel::Resul
         let redesigned = email_templates::system_mail(
             SystemEmail::InactivityReminder,
             user,
-            &[("inactivity.days", days_away.to_string()), ("inactivity.login_url", url.clone())],
+            &[
+                ("inactivity.days", days_away.to_string()),
+                ("inactivity.login_url", url.clone()),
+            ],
         )
         .await?;
         match redesigned {

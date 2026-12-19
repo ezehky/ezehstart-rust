@@ -22,8 +22,8 @@ pub fn parse_content(json: &str) -> Result<EmailContent, String> {
 }
 
 pub fn parse_design(json: &str) -> Result<EmailDesign, String> {
-    let design: EmailDesign =
-        serde_json::from_str(json).map_err(|_| "The design settings could not be read. Reload the editor.".to_owned())?;
+    let design: EmailDesign = serde_json::from_str(json)
+        .map_err(|_| "The design settings could not be read. Reload the editor.".to_owned())?;
 
     Ok(clean_design(design))
 }
@@ -61,7 +61,11 @@ pub fn link(value: &str) -> String {
         _ => false,
     });
 
-    if (token || web) && !value.chars().any(|c| c == '"' || c == '<' || c == '>' || c.is_whitespace()) {
+    if (token || web)
+        && !value
+            .chars()
+            .any(|c| c == '"' || c == '<' || c == '>' || c.is_whitespace())
+    {
         value.to_owned()
     } else {
         String::new()
@@ -85,13 +89,22 @@ pub fn clean(content: EmailContent, columns_allowed: bool) -> EmailContent {
 
 fn clean_block(block: Block, columns_allowed: bool) -> Option<Block> {
     Some(match block {
-        Block::Heading { text, level, align, color: tint } => Block::Heading {
+        Block::Heading {
+            text,
+            level,
+            align,
+            color: tint,
+        } => Block::Heading {
             text: plain(text, 300),
             level,
             align,
             color: color(tint),
         },
-        Block::Paragraph { html, align, color: tint } => Block::Paragraph {
+        Block::Paragraph {
+            html,
+            align,
+            color: tint,
+        } => Block::Paragraph {
             html: rich_text::sanitize(&html),
             align,
             color: color(tint),
@@ -353,9 +366,16 @@ mod tests {
         .unwrap();
 
         let cleaned = clean(content, true);
-        let Block::Columns { columns } = &cleaned.blocks[0] else { panic!() };
+        let Block::Columns { columns } = &cleaned.blocks[0] else {
+            panic!()
+        };
 
         assert!(columns[0].blocks.is_empty());
-        assert_eq!(columns[1].blocks[0], Block::Html { html: "<p>Hi</p>".into() });
+        assert_eq!(
+            columns[1].blocks[0],
+            Block::Html {
+                html: "<p>Hi</p>".into()
+            }
+        );
     }
 }

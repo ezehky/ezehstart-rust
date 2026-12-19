@@ -2,8 +2,8 @@ use app::actions::{email_campaigns, newsletter};
 use app::mail::CampaignMail;
 use app::models::{
     ActivityAction, ActivityLog, Block, CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignRecipient,
-    EmailContent, EmailDesign, EmailSection, EmailSectionType, EmailTemplate, GateAccess, Recurrence, Role,
-    SiteConfig, User,
+    EmailContent, EmailDesign, EmailSection, EmailSectionType, EmailTemplate, GateAccess, Recurrence, Role, SiteConfig,
+    User,
 };
 use laravel::db::Json;
 use laravel::mail;
@@ -47,7 +47,10 @@ async fn campaigns_need_their_gate(app: Application) -> laravel::Result<()> {
     let stranger = admin_with(&[("marketing.templates", GateAccess::Full)]).await?;
     let viewer = admin_with(&[("marketing.campaigns", GateAccess::View)]).await?;
 
-    app.get("/app-splash/campaigns").acting_as(&stranger).await.assert_forbidden();
+    app.get("/app-splash/campaigns")
+        .acting_as(&stranger)
+        .await
+        .assert_forbidden();
     app.get("/app-splash/campaigns")
         .acting_as(&viewer)
         .await
@@ -95,15 +98,17 @@ async fn saving_cleans_the_content_and_checks_the_sender(app: Application) -> la
     };
     assert!(!html.contains("script"));
     assert_eq!(campaign.status, CampaignStatus::Draft);
-    assert!(ActivityLog::first_where(ActivityLog::action.eq(ActivityAction::EmailCampaignCreate)).await?.is_some());
+    assert!(
+        ActivityLog::first_where(ActivityLog::action.eq(ActivityAction::EmailCampaignCreate))
+            .await?
+            .is_some()
+    );
 
     Ok(())
 }
 
 #[laravel::test]
-async fn the_sweep_mails_each_subscriber_once_and_skips_anybody_who_opted_out(
-    app: Application,
-) -> laravel::Result<()> {
+async fn the_sweep_mails_each_subscriber_once_and_skips_anybody_who_opted_out(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let admin = admin_with(&[("marketing.campaigns", GateAccess::Full)]).await?;
     newsletter::subscribe("ada@example.com", None).await?;
@@ -122,7 +127,10 @@ async fn the_sweep_mails_each_subscriber_once_and_skips_anybody_who_opted_out(
         .json(json!({}))
         .await
         .assert_redirect();
-    assert_eq!(EmailCampaign::find(campaign.id).await?.unwrap().status, CampaignStatus::Scheduled);
+    assert_eq!(
+        EmailCampaign::find(campaign.id).await?.unwrap().status,
+        CampaignStatus::Scheduled
+    );
 
     let counts = email_campaigns::sweep(false).await?;
     assert_eq!((counts.started, counts.queued, counts.finished), (1, 1, 1));
@@ -223,8 +231,15 @@ async fn a_test_goes_straight_out_and_is_logged(app: Application) -> laravel::Re
     mail.assert_sent_where::<CampaignMail>(|sent| {
         sent.has_to("qa@example.com") && sent.subject().starts_with("[Test]")
     });
-    assert!(ActivityLog::first_where(ActivityLog::action.eq(ActivityAction::EmailCampaignTest)).await?.is_some());
-    assert_eq!(EmailCampaign::find(campaign.id).await?.unwrap().status, CampaignStatus::Draft);
+    assert!(
+        ActivityLog::first_where(ActivityLog::action.eq(ActivityAction::EmailCampaignTest))
+            .await?
+            .is_some()
+    );
+    assert_eq!(
+        EmailCampaign::find(campaign.id).await?.unwrap().status,
+        CampaignStatus::Draft
+    );
 
     Ok(())
 }
@@ -233,7 +248,10 @@ async fn a_test_goes_straight_out_and_is_logged(app: Application) -> laravel::Re
 async fn a_sent_campaign_is_a_record(app: Application) -> laravel::Result<()> {
     let admin = admin_with(&[("marketing.campaigns", GateAccess::Full)]).await?;
     let mut campaign = EmailCampaign::factory().create().await?;
-    update!(campaign { status: CampaignStatus::Sent }).await?;
+    update!(campaign {
+        status: CampaignStatus::Sent
+    })
+    .await?;
 
     app.put(format!("/app-splash/campaigns/{}", campaign.id))
         .acting_as(&admin)
@@ -274,7 +292,11 @@ async fn a_campaign_copies_its_template(app: Application) -> laravel::Result<()>
 
     let mut form = campaign_form().await?;
     form["email_template_id"] = json!(template.id);
-    app.post("/app-splash/campaigns").acting_as(&admin).json(form).await.assert_redirect();
+    app.post("/app-splash/campaigns")
+        .acting_as(&admin)
+        .json(form)
+        .await
+        .assert_redirect();
 
     assert_eq!(EmailTemplate::find(template.id).await?.unwrap().used_count, 1);
 
@@ -293,8 +315,16 @@ async fn each_kind_of_section_has_one_default(app: Application) -> laravel::Resu
         })
     };
 
-    app.post("/app-splash/email-sections").acting_as(&admin).json(section("First")).await.assert_redirect();
-    app.post("/app-splash/email-sections").acting_as(&admin).json(section("Second")).await.assert_redirect();
+    app.post("/app-splash/email-sections")
+        .acting_as(&admin)
+        .json(section("First"))
+        .await
+        .assert_redirect();
+    app.post("/app-splash/email-sections")
+        .acting_as(&admin)
+        .json(section("Second"))
+        .await
+        .assert_redirect();
 
     let defaults: Vec<String> = EmailSection::query()
         .filter(EmailSection::section_type.eq(EmailSectionType::Footer) & EmailSection::is_default.eq(true))

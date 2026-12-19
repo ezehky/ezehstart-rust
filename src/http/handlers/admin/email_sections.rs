@@ -3,10 +3,10 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::{Value, json};
 
-use crate::actions::email_templates::{self, SectionDraft};
 use crate::actions::email_content;
+use crate::actions::email_templates::{self, SectionDraft};
 use crate::http::handlers::admin::email_editor;
-use crate::models::{EmailContent, EmailDesign, EmailSection, EmailSectionType, User};
+use crate::models::{EmailContent, EmailDesign, EmailSection, EmailSectionType, SiteConfig, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -122,7 +122,7 @@ async fn editor(section: Value, content: &EmailContent) -> laravel::Result<Page>
         "admin/campaigns/SectionEdit",
         props! {
             section,
-            design => EmailDesign::default(),
+            design => EmailDesign::on_brand(SiteConfig::load().await?.brand.primary()),
             editor => email_editor::props(&[content]).await?,
         },
     ))

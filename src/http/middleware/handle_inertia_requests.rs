@@ -2,7 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::actions::{currencies, impersonation, policies};
+use crate::actions::{brand_colour, currencies, impersonation, policies};
 use crate::models::{Announcement, PolicyType, SiteConfig, User};
 
 pub struct HandleInertiaRequests;
@@ -55,6 +55,10 @@ impl inertia::Middleware for HandleInertiaRequests {
             true => popup(&config).await?,
             false => None,
         };
+
+        // Read by the root view, which only renders on a full page load; generated from a
+        // normalised hex, so it holds nothing a visitor typed.
+        laravel::view::share("brand_styles", brand_colour::styles(&config.brand));
 
         let active_currencies = currencies::active().await?;
         let currency = currencies::for_user(&active_currencies, user.as_ref());

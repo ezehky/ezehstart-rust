@@ -41,8 +41,9 @@ pub use payment::{PaymentVendor, PaymentWebhook, TransactionGateway, WebhookStat
 pub use policy::{Policy, PolicyFactory, PolicyStatus, PolicyType, UserConsent};
 pub use role::{ADMIN_GATES, GateAccess, GateMap, Role, RoleFactory, full_gates};
 pub use site_setting::{
-    Accounts, Branding, ContactLocation, EmailSettings, FeeTerms, General, MailProvider, MailSettings, Newsletter, Payments,
-    Security, Sender, Site, SiteConfig, SiteSetting, SocialHandle, SocialPlatform, Storage, Uploads, map_embed_url,
+    Accounts, Brand, BrandPalette, Branding, ContactLocation, EmailSettings, FeeTerms, General, MailProvider,
+    MailSettings, Newsletter, Payments, Security, Sender, Site, SiteConfig, SiteSetting, SocialHandle, SocialPlatform,
+    Storage, Uploads, map_embed_url,
 };
 pub use subscription::{
     Subscription, SubscriptionFeature, SubscriptionInterval, SubscriptionPlan, SubscriptionPlanFactory,

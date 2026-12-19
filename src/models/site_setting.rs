@@ -32,6 +32,92 @@ pub struct SiteConfig {
     pub mail: MailSettings,
     pub newsletter: Newsletter,
     pub branding: Branding,
+    pub brand: Brand,
+}
+
+/// The brand colour, edited from Configuration › Brand colour. `actions::brand_colour` turns it
+/// into the CSS variables the root view prints over the compiled stylesheet.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Brand {
+    pub palette: BrandPalette,
+    /// Only read for Custom. A preset copies its hex here so switching to Custom starts from it.
+    pub primary: String,
+}
+
+impl Default for Brand {
+    fn default() -> Self {
+        Self {
+            palette: BrandPalette::Teal,
+            primary: BrandPalette::Teal.primary().unwrap_or_default().to_owned(),
+        }
+    }
+}
+
+impl Brand {
+    /// The hex in force. A preset is read from the enum rather than the stored copy, so a preset
+    /// tuned in code reaches every install using it; anything unreadable falls back to teal.
+    pub fn primary(&self) -> String {
+        let teal = BrandPalette::Teal.primary().unwrap_or_default();
+
+        match self.palette.primary() {
+            Some(hex) => hex.to_owned(),
+            None => crate::actions::brand_colour::normalize(&self.primary).unwrap_or_else(|| teal.to_owned()),
+        }
+    }
+}
+
+/// The colours an install can start from. Each hex is the 600 shade, the light theme's button
+/// colour; `actions::brand_colour` derives the rest around it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum BrandPalette {
+    /// The colour app.css is compiled with.
+    #[default]
+    Teal,
+    Sky,
+    Indigo,
+    Violet,
+    Rose,
+    Amber,
+    Custom,
+}
+
+impl BrandPalette {
+    pub const ALL: [BrandPalette; 7] = [
+        Self::Teal,
+        Self::Sky,
+        Self::Indigo,
+        Self::Violet,
+        Self::Rose,
+        Self::Amber,
+        Self::Custom,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Teal => "Teal",
+            Self::Sky => "Sky",
+            Self::Indigo => "Indigo",
+            Self::Violet => "Violet",
+            Self::Rose => "Rose",
+            Self::Amber => "Amber",
+            Self::Custom => "Custom",
+        }
+    }
+
+    /// None for Custom, which has no colour of its own.
+    pub fn primary(self) -> Option<&'static str> {
+        match self {
+            Self::Teal => Some("#0d9488"),
+            Self::Sky => Some("#0284c7"),
+            Self::Indigo => Some("#4f46e5"),
+            Self::Violet => Some("#7c3aed"),
+            Self::Rose => Some("#e11d48"),
+            Self::Amber => Some("#d97706"),
+            Self::Custom => None,
+        }
+    }
 }
 
 /// The site's marks and where it is found. Pictures are library images, recorded as usages
@@ -50,7 +136,10 @@ impl Branding {
     pub const USAGE_TYPE: &str = "site_branding";
 
     pub fn image_ids(&self) -> Vec<u64> {
-        [self.logo, self.logo_dark, self.favicon].into_iter().flatten().collect()
+        [self.logo, self.logo_dark, self.favicon]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 }
 

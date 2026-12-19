@@ -47,9 +47,8 @@ pub async fn save_section(
 
     let section = db::transaction(async |_| {
         if draft.is_default {
-            let mut others = EmailSection::query().filter(
-                EmailSection::section_type.eq(draft.section_type) & EmailSection::is_default.eq(true),
-            );
+            let mut others = EmailSection::query()
+                .filter(EmailSection::section_type.eq(draft.section_type) & EmailSection::is_default.eq(true));
             if let Some(existing) = &existing {
                 others = others.filter(EmailSection::id.ne(existing.id));
             }
@@ -82,8 +81,16 @@ pub async fn save_section(
     image_library::sync_usages(EmailSection::USAGE_TYPE, section.id, "content", &ids).await?;
 
     ActivityLog::entry(
-        if created { ActivityAction::EmailSectionCreate } else { ActivityAction::EmailSectionUpdate },
-        format!("{} the email section {}.", if created { "Created" } else { "Updated" }, section.name),
+        if created {
+            ActivityAction::EmailSectionCreate
+        } else {
+            ActivityAction::EmailSectionUpdate
+        },
+        format!(
+            "{} the email section {}.",
+            if created { "Created" } else { "Updated" },
+            section.name
+        ),
     )
     .by(admin)
     .on("email_section", section.id)
@@ -124,12 +131,15 @@ pub async fn delete_section(admin: &User, section: EmailSection, request: &Reque
     image_library::sync_usages(EmailSection::USAGE_TYPE, id, "content", &[]).await?;
     section.delete().await?;
 
-    ActivityLog::entry(ActivityAction::EmailSectionDelete, format!("Deleted the email section {name}."))
-        .by(admin)
-        .on("email_section", id)
-        .from(request)
-        .save()
-        .await?;
+    ActivityLog::entry(
+        ActivityAction::EmailSectionDelete,
+        format!("Deleted the email section {name}."),
+    )
+    .by(admin)
+    .on("email_section", id)
+    .from(request)
+    .save()
+    .await?;
 
     Ok(())
 }
@@ -240,12 +250,15 @@ pub async fn delete_template(admin: &User, template: EmailTemplate, request: &Re
     image_library::sync_usages(EmailTemplate::USAGE_TYPE, id, "content", &[]).await?;
     template.delete().await?;
 
-    ActivityLog::entry(ActivityAction::EmailTemplateDelete, format!("Deleted the email template {name}."))
-        .by(admin)
-        .on("email_template", id)
-        .from(request)
-        .save()
-        .await?;
+    ActivityLog::entry(
+        ActivityAction::EmailTemplateDelete,
+        format!("Deleted the email template {name}."),
+    )
+    .by(admin)
+    .on("email_template", id)
+    .from(request)
+    .save()
+    .await?;
 
     Ok(())
 }

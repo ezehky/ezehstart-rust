@@ -57,7 +57,10 @@ impl Variables {
 
         if let Some(name) = &reader.name {
             values.insert("user.name", name.clone());
-            values.insert("user.first_name", name.split_whitespace().next().unwrap_or_default().to_owned());
+            values.insert(
+                "user.first_name",
+                name.split_whitespace().next().unwrap_or_default().to_owned(),
+            );
         }
         if let Some(email) = &reader.email {
             values.insert("user.email", email.clone());
@@ -229,13 +232,12 @@ impl Resources {
             }
         }
 
-        let all: Vec<&EmailContent> = contents
-            .iter()
-            .copied()
-            .chain(resources.sections.values())
-            .collect();
+        let all: Vec<&EmailContent> = contents.iter().copied().chain(resources.sections.values()).collect();
 
-        let image_ids: Vec<u64> = all.iter().flat_map(|content| email_content::image_ids(content)).collect();
+        let image_ids: Vec<u64> = all
+            .iter()
+            .flat_map(|content| email_content::image_ids(content))
+            .collect();
         if !image_ids.is_empty() {
             for image in Image::query().filter(Image::id.is_in(image_ids)).get().await? {
                 let url = image.url().await?;
@@ -246,8 +248,10 @@ impl Resources {
         let config = SiteConfig::load().await?;
         resources.site_name = config.general.name.clone();
 
-        let queries: std::collections::BTreeSet<PostQuery> =
-            all.iter().flat_map(|content| email_content::post_queries(content)).collect();
+        let queries: std::collections::BTreeSet<PostQuery> = all
+            .iter()
+            .flat_map(|content| email_content::post_queries(content))
+            .collect();
         for query in queries {
             let mut cards = Vec::new();
             for post in posts_for(query).await? {
@@ -432,7 +436,10 @@ impl Painter<'_> {
                 if !href.is_empty() {
                     image = format!(r#"<a href="{href}" style="text-decoration:none;">{image}</a>"#);
                 }
-                Self::row(&format!(r#"<div style="text-align:{};">{image}</div>"#, align.css()), padded)
+                Self::row(
+                    &format!(r#"<div style="text-align:{};">{image}</div>"#, align.css()),
+                    padded,
+                )
             }
             Block::Html { html } => Self::row(
                 &format!(
@@ -483,7 +490,11 @@ impl Painter<'_> {
                 if cards.is_empty() {
                     return String::new();
                 }
-                let heading = if heading.is_empty() { "You may also like" } else { heading };
+                let heading = if heading.is_empty() {
+                    "You may also like"
+                } else {
+                    heading
+                };
                 Self::row(
                     &format!(
                         r#"<p style="margin:0 0 12px;font-family:{font};font-size:15px;font-weight:bold;color:#0f172a;text-align:center;">{}</p>{cards}"#,
@@ -510,7 +521,10 @@ impl Painter<'_> {
                 if !href.is_empty() {
                     image = format!(r#"<a href="{href}" style="text-decoration:none;">{image}</a>"#);
                 }
-                Self::row(&format!(r#"<div style="text-align:{};">{image}</div>"#, align.css()), padded)
+                Self::row(
+                    &format!(r#"<div style="text-align:{};">{image}</div>"#, align.css()),
+                    padded,
+                )
             }
             Block::Socials {
                 source,
@@ -564,7 +578,10 @@ impl Painter<'_> {
                 if items.is_empty() {
                     return String::new();
                 }
-                Self::row(&format!(r#"<div style="text-align:{};">{items}</div>"#, align.css()), padded)
+                Self::row(
+                    &format!(r#"<div style="text-align:{};">{items}</div>"#, align.css()),
+                    padded,
+                )
             }
             Block::Columns { columns } => {
                 if columns.is_empty() {
@@ -581,7 +598,9 @@ impl Painter<'_> {
                     })
                     .collect();
                 Self::row(
-                    &format!(r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{cells}</tr></table>"#),
+                    &format!(
+                        r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>{cells}</tr></table>"#
+                    ),
                     "padding:0 16px;",
                 )
             }
@@ -683,7 +702,11 @@ impl Painter<'_> {
             ),
             false => String::new(),
         };
-        let button = if style.button_text.is_empty() { "Read more" } else { style.button_text };
+        let button = if style.button_text.is_empty() {
+            "Read more"
+        } else {
+            style.button_text
+        };
 
         format!(
             r#"<a href="{url}" style="font-family:{font};font-size:15px;font-weight:bold;color:#0f172a;text-decoration:none;">{}</a>{excerpt}{date}<p style="margin:8px 0 0;"><a href="{url}" style="font-family:{font};font-size:13px;font-weight:bold;color:{};text-decoration:none;">{} &rarr;</a></p>"#,
@@ -762,7 +785,12 @@ pub fn plain_text(html: &str) -> String {
             }
             '>' if in_tag => {
                 in_tag = false;
-                let name = tag.trim_start_matches('/').split_whitespace().next().unwrap_or_default().to_ascii_lowercase();
+                let name = tag
+                    .trim_start_matches('/')
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
                 if matches!(name.as_str(), "p" | "br" | "tr" | "h1" | "h2" | "h3" | "div" | "li") {
                     text.push('\n');
                 }
@@ -804,13 +832,19 @@ mod tests {
         let variables = variables();
 
         assert_eq!(variables.resolve("Hi {{ user.first_name }}!", false), "Hi Ada!");
-        assert_eq!(variables.resolve("Hi {{user.email | default: \"there\"}}", false), "Hi there");
+        assert_eq!(
+            variables.resolve("Hi {{user.email | default: \"there\"}}", false),
+            "Hi there"
+        );
         assert_eq!(variables.resolve("{{user.name}}", true), "&lt;Ada&gt;");
         assert_eq!(variables.resolve("{{nope}} and {{", false), " and {{");
     }
 
     #[test]
     fn plain_text_keeps_the_words() {
-        assert_eq!(plain_text("<body><p>Hello &amp; welcome</p><p>Bye</p></body>"), "Hello & welcome\nBye");
+        assert_eq!(
+            plain_text("<body><p>Hello &amp; welcome</p><p>Bye</p></body>"),
+            "Hello & welcome\nBye"
+        );
     }
 }

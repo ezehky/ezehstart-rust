@@ -8,6 +8,7 @@
 
         {{ vite_react_refresh() }}
         {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}
+        {% if brand_styles %}<style>{{ brand_styles|safe }}</style>{% endif %}
         {{ inertia_head }}
     </head>
     <body class="antialiased">

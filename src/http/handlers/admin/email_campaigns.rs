@@ -10,8 +10,8 @@ use crate::actions::email_campaigns::{self, Draft};
 use crate::actions::{email_content, email_templates};
 use crate::http::handlers::admin::email_editor;
 use crate::models::{
-    CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignRecipient, EmailContent, EmailDesign,
-    EmailSection, EmailTemplate, RecipientStatus, Recurrence, SiteConfig, User,
+    CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignRecipient, EmailContent, EmailDesign, EmailSection,
+    EmailTemplate, RecipientStatus, Recurrence, SiteConfig, User,
 };
 use crate::tables::{Column, Table, TableState};
 
@@ -171,7 +171,7 @@ pub async fn create(Query(start): Query<Start>) -> laravel::Result<Page> {
     };
     let (content, design) = match &template {
         Some(template) => (template.content.0.clone(), template.design.0.clone()),
-        None => (EmailContent::default(), EmailDesign::default()),
+        None => (EmailContent::default(), EmailDesign::on_brand(config.brand.primary())),
     };
 
     let campaign = json!({
@@ -203,12 +203,14 @@ pub async fn store(Authenticated(admin): Authenticated<User>, request: Request) 
 
     let campaign = email_campaigns::save(&admin, None, template_id, draft, &request).await?;
 
-    Ok(Redirect::to(format!("/app-splash/campaigns/{}/edit", campaign.id)).with("status", "The campaign has been saved."))
+    Ok(Redirect::to(format!("/app-splash/campaigns/{}/edit", campaign.id))
+        .with("status", "The campaign has been saved."))
 }
 
 /// A sent campaign is a record: it opens as its results, never as the editor.
 pub async fn show(campaign: EmailCampaign) -> laravel::Result<Page> {
-    let recipients = || EmailCampaignRecipient::query().filter(EmailCampaignRecipient::email_campaign_id.eq(campaign.id));
+    let recipients =
+        || EmailCampaignRecipient::query().filter(EmailCampaignRecipient::email_campaign_id.eq(campaign.id));
     let stats = json!({
         "total": recipients().count().await?,
         "pending": recipients().filter(EmailCampaignRecipient::status.eq(RecipientStatus::Pending)).count().await?,
@@ -357,7 +359,12 @@ fn listing(filters: &Filters) -> Builder<EmailCampaign> {
         ])),
         View::Sent => query.filter(EmailCampaign::status.is_in([CampaignStatus::Sent, CampaignStatus::Failed])),
     };
-    if let Some(search) = filters.search.as_deref().map(str::trim).filter(|search| !search.is_empty()) {
+    if let Some(search) = filters
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|search| !search.is_empty())
+    {
         let pattern = format!("%{search}%");
         query = query.filter(EmailCampaign::name.like(pattern.clone()) | EmailCampaign::subject.like(pattern));
     }

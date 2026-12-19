@@ -2,6 +2,7 @@ pub mod account_deletion;
 pub mod account_lifecycle;
 pub mod announcements;
 pub mod blog;
+pub mod brand_colour;
 pub mod currencies;
 pub mod email_campaigns;
 pub mod email_content;

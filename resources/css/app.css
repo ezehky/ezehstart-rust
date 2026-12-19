@@ -16,6 +16,24 @@
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
 }
 
+/* The brand scale: Tailwind's teal, with brand-600 the light theme's buttons and brand-500 the
+   dark theme's. Static so every shade is emitted whether or not a class uses it: the root view
+   prints a different scale over these when Configuration › Brand colour picks another colour
+   (actions::brand_colour). */
+@theme static {
+    --color-brand-50: #f0fdfa;
+    --color-brand-100: #ccfbf1;
+    --color-brand-200: #99f6e4;
+    --color-brand-300: #5eead4;
+    --color-brand-400: #2dd4bf;
+    --color-brand-500: #14b8a6;
+    --color-brand-600: #0d9488;
+    --color-brand-700: #0f766e;
+    --color-brand-800: #115e59;
+    --color-brand-900: #134e4a;
+    --color-brand-950: #042f2e;
+}
+
 :root {
     --radius: 0.625rem;
     --background: oklch(1 0 0);
@@ -24,8 +42,7 @@
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    /* The brand colour: teal, as the PHP kit ships... */
-    --primary: oklch(0.6 0.118 184.7);
+    --primary: var(--color-brand-600);
     --primary-foreground: oklch(0.985 0 0);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
@@ -36,7 +53,7 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
-    --ring: oklch(0.6 0.118 184.7);
+    --ring: var(--color-brand-600);
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-border: oklch(0.922 0 0);
@@ -50,7 +67,7 @@
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.7 0.12 183);
+    --primary: var(--color-brand-500);
     --primary-foreground: oklch(0.145 0 0);
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
@@ -61,7 +78,7 @@
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.7 0.12 183);
+    --ring: var(--color-brand-500);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);

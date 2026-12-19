@@ -34,7 +34,10 @@ pub async fn props(contents: &[&EmailContent]) -> laravel::Result<Value> {
     let mut images = serde_json::Map::new();
     if !ids.is_empty() {
         for image in Image::query().filter(Image::id.is_in(ids)).get().await? {
-            images.insert(image.id.to_string(), json!({ "title": image.title, "url": image.url().await? }));
+            images.insert(
+                image.id.to_string(),
+                json!({ "title": image.title, "url": image.url().await? }),
+            );
         }
     }
 
@@ -61,7 +64,8 @@ pub async fn props(contents: &[&EmailContent]) -> laravel::Result<Value> {
         .iter()
         .map(|tag| json!({ "id": tag.id, "name": tag.name }))
         .collect();
-    let branding = SiteConfig::load().await?.branding;
+    let config = SiteConfig::load().await?;
+    let branding = config.branding;
 
     Ok(json!({
         "posts": posts,
@@ -79,6 +83,6 @@ pub async fn props(contents: &[&EmailContent]) -> laravel::Result<Value> {
         "images": images,
         "variables": email_render::Variables::known()
             .map(|(token, label)| json!({ "token": token, "label": label })),
-        "defaultDesign": EmailDesign::default(),
+        "defaultDesign": EmailDesign::on_brand(config.brand.primary()),
     }))
 }

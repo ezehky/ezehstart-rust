@@ -3,10 +3,10 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use serde_json::{Value, json};
 
-use crate::actions::email_templates::{self, TemplateDraft};
 use crate::actions::email_content;
+use crate::actions::email_templates::{self, TemplateDraft};
 use crate::http::handlers::admin::email_editor;
-use crate::models::{EmailContent, EmailDesign, EmailSection, EmailTemplate, SystemEmail, User};
+use crate::models::{EmailContent, EmailDesign, EmailSection, EmailTemplate, SiteConfig, SystemEmail, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -80,7 +80,7 @@ pub async fn create() -> laravel::Result<Page> {
         "subject": "",
         "system_email": null,
         "content": content,
-        "design": EmailDesign::default(),
+        "design": EmailDesign::on_brand(SiteConfig::load().await?.brand.primary()),
         "footer_section_id": email_templates::default_footer().await?.map(|section| section.id),
     });
 
