@@ -18,14 +18,14 @@ pub fn routes(route: &mut Router) {
     // Signed, and outside every group so it works straight from the inbox...
     route
         .get(
-            "/newsletter/unsubscribe/{newsletter_subscriber}",
+            "/newsletter/unsubscribe/{email}",
             site::newsletter_unsubscribe::show,
         )
         .middleware(ValidateSignature);
     // One-click unsubscribe: the mail client posts without a CSRF token.
     route
         .post(
-            "/newsletter/unsubscribe/{newsletter_subscriber}",
+            "/newsletter/unsubscribe/{email}",
             site::newsletter_unsubscribe::store,
         )
         .middleware(ValidateSignature)
@@ -532,6 +532,81 @@ fn admin_routes(route: &mut Router) {
     route
         .delete("/announcements/{announcement}", admin::announcements::destroy)
         .middleware(gate("content.announcements", Full));
+
+    route
+        .get("/campaigns", admin::email_campaigns::index)
+        .middleware(gate("marketing.campaigns", View));
+    route
+        .get("/campaigns/create", admin::email_campaigns::create)
+        .middleware(gate("marketing.campaigns", Create));
+    route
+        .post("/campaigns", admin::email_campaigns::store)
+        .middleware(gate("marketing.campaigns", Create));
+    route
+        .get("/campaigns/{email_campaign}", admin::email_campaigns::show)
+        .middleware(gate("marketing.campaigns", View));
+    route
+        .get("/campaigns/{email_campaign}/edit", admin::email_campaigns::edit)
+        .middleware(gate("marketing.campaigns", Modify));
+    route
+        .put("/campaigns/{email_campaign}", admin::email_campaigns::update)
+        .middleware(gate("marketing.campaigns", Modify));
+    route
+        .delete("/campaigns/{email_campaign}", admin::email_campaigns::destroy)
+        .middleware(gate("marketing.campaigns", Full));
+    route
+        .post("/campaigns/{email_campaign}/schedule", admin::email_campaign_schedules::store)
+        .middleware(gate("marketing.campaigns", Modify));
+    route
+        .delete("/campaigns/{email_campaign}/schedule", admin::email_campaign_schedules::destroy)
+        .middleware(gate("marketing.campaigns", Modify));
+    route
+        .post("/campaigns/{email_campaign}/tests", admin::email_campaign_tests::store)
+        .middleware(gate("marketing.campaigns", Modify));
+    route
+        .post("/campaigns/{email_campaign}/copies", admin::email_campaign_copies::store)
+        .middleware(gate("marketing.campaigns", Create));
+    // Read-only, but the unsaved content is too large for a query string.
+    route
+        .post("/email-previews", admin::email_previews::store)
+        .middleware(gate("marketing.campaigns", View));
+
+    route
+        .get("/email-templates", admin::email_templates::index)
+        .middleware(gate("marketing.templates", View));
+    route
+        .get("/email-templates/create", admin::email_templates::create)
+        .middleware(gate("marketing.templates", Create));
+    route
+        .post("/email-templates", admin::email_templates::store)
+        .middleware(gate("marketing.templates", Create));
+    route
+        .get("/email-templates/{email_template}/edit", admin::email_templates::edit)
+        .middleware(gate("marketing.templates", Modify));
+    route
+        .put("/email-templates/{email_template}", admin::email_templates::update)
+        .middleware(gate("marketing.templates", Modify));
+    route
+        .delete("/email-templates/{email_template}", admin::email_templates::destroy)
+        .middleware(gate("marketing.templates", Full));
+    route
+        .get("/email-sections", admin::email_sections::index)
+        .middleware(gate("marketing.templates", View));
+    route
+        .get("/email-sections/create", admin::email_sections::create)
+        .middleware(gate("marketing.templates", Create));
+    route
+        .post("/email-sections", admin::email_sections::store)
+        .middleware(gate("marketing.templates", Create));
+    route
+        .get("/email-sections/{email_section}/edit", admin::email_sections::edit)
+        .middleware(gate("marketing.templates", Modify));
+    route
+        .put("/email-sections/{email_section}", admin::email_sections::update)
+        .middleware(gate("marketing.templates", Modify));
+    route
+        .delete("/email-sections/{email_section}", admin::email_sections::destroy)
+        .middleware(gate("marketing.templates", Full));
 
     route
         .get("/settings", admin::site_settings::edit)

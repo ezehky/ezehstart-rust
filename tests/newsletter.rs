@@ -69,9 +69,9 @@ async fn sign_ups_stop_when_the_newsletter_is_off(app: Application) -> laravel::
 #[laravel::test]
 async fn the_signed_link_unsubscribes_and_a_new_sign_up_brings_the_row_back(app: Application) -> laravel::Result<()> {
     let subscriber = newsletter::subscribe("fan@example.com", None).await?;
-    let url = newsletter::unsubscribe_url(&subscriber)?;
+    let url = newsletter::unsubscribe_url(&subscriber.email)?;
 
-    app.get(format!("/newsletter/unsubscribe/{}", subscriber.id))
+    app.get("/newsletter/unsubscribe/fan@example.com")
         .await
         .assert_forbidden();
 
@@ -92,6 +92,18 @@ async fn the_signed_link_unsubscribes_and_a_new_sign_up_brings_the_row_back(app:
     // One-click from the mail client: a POST with no CSRF token.
     app.post(path_of(&url)).await.assert_ok();
     assert!(!row("fan@example.com").await?.subscribed());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_link_records_an_opt_out_for_an_address_never_on_the_list(app: Application) -> laravel::Result<()> {
+    let url = newsletter::unsubscribe_url("Stranger@Example.com")?;
+
+    app.get(path_of(&url)).await.assert_ok();
+
+    assert!(!row("stranger@example.com").await?.subscribed());
+    assert!(newsletter::opted_out().await?.contains("stranger@example.com"));
 
     Ok(())
 }

@@ -60,6 +60,8 @@ pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("content.categories", "Categories"),
     ("content.tags", "Tags"),
     ("content.announcements", "Announcements"),
+    ("marketing.campaigns", "Email campaigns"),
+    ("marketing.templates", "Email templates"),
     ("finance.transactions", "Transactions"),
     ("finance.payments", "Payments"),
     ("finance.subscriptions", "Subscriptions"),

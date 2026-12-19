@@ -83,6 +83,18 @@ pub enum ActivityAction {
     AnnouncementDelete,
     NewsletterSubscribe,
     NewsletterUnsubscribe,
+    EmailCampaignCreate,
+    EmailCampaignUpdate,
+    EmailCampaignDelete,
+    EmailCampaignSchedule,
+    EmailCampaignSend,
+    EmailCampaignTest,
+    EmailTemplateCreate,
+    EmailTemplateUpdate,
+    EmailTemplateDelete,
+    EmailSectionCreate,
+    EmailSectionUpdate,
+    EmailSectionDelete,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.

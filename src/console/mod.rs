@@ -1,5 +1,6 @@
 mod accounts;
 mod blog;
+mod email;
 mod inspire;
 mod payments;
 mod subscriptions;
@@ -28,6 +29,10 @@ fn schedule(schedule: &mut Schedule) {
         .without_overlapping();
     schedule
         .command("blog:publish-scheduled")
+        .every_minute()
+        .without_overlapping();
+    schedule
+        .command("email:send-campaigns")
         .every_minute()
         .without_overlapping();
     schedule

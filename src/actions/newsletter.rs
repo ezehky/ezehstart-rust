@@ -1,6 +1,8 @@
 //! The mailing list. Signing up records an address, never an account, and links it to a member
 //! when one has that address. Unsubscribing keeps the row so a later sign-up brings the same
-//! row back, and the signed link in every newsletter unsubscribes without signing in.
+//! row back, and the signed link in every newsletter unsubscribes without signing in. The link
+//! names the address rather than a row, so a campaign can carry it to somebody who never signed
+//! up: following it records the opt-out, which every campaign audience then respects.
 
 use laravel::model::{create, update};
 use laravel::time::Timestamp;
@@ -81,8 +83,44 @@ pub async fn unsubscribe(subscriber: &mut NewsletterSubscriber) -> laravel::Resu
     Ok(true)
 }
 
-pub fn unsubscribe_url(subscriber: &NewsletterSubscriber) -> laravel::Result<String> {
-    Ok(url::signed_route(newsletter_unsubscribe::show, subscriber)?.to_string())
+pub fn unsubscribe_url(email: &str) -> laravel::Result<String> {
+    Ok(url::signed_route(newsletter_unsubscribe::show, normalize(email))?.to_string())
+}
+
+/// The opt-out behind the link: the row is made, already unsubscribed, when there was none.
+pub async fn opt_out(email: &str) -> laravel::Result<NewsletterSubscriber> {
+    let email = normalize(email);
+
+    let mut subscriber = match find(&email).await? {
+        Some(subscriber) => subscriber,
+        None => {
+            let user_id = member_id(&email).await?;
+            match create!(NewsletterSubscriber {
+                email: &email,
+                user_id,
+                unsubscribed_at: Some(laravel::now()),
+            })
+            .await
+            {
+                Ok(subscriber) => return Ok(subscriber),
+                Err(error) => find(&email).await?.ok_or(error)?,
+            }
+        }
+    };
+
+    unsubscribe(&mut subscriber).await?;
+
+    Ok(subscriber)
+}
+
+/// Addresses that asked to hear nothing more, for leaving them out of a campaign.
+pub async fn opted_out() -> laravel::Result<std::collections::HashSet<String>> {
+    Ok(NewsletterSubscriber::query()
+        .filter(NewsletterSubscriber::unsubscribed_at.is_not_null())
+        .pluck(NewsletterSubscriber::email)
+        .await?
+        .into_iter()
+        .collect())
 }
 
 /// An erased account takes its address off the list with it, linked or not.

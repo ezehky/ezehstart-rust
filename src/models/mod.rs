@@ -1,6 +1,7 @@
 mod account;
 mod activity_log;
 mod blog;
+mod email;
 mod faq;
 mod image;
 mod ledger;
@@ -18,6 +19,11 @@ pub use activity_log::{ActivityAction, ActivityLog};
 pub use blog::{
     Categorizable, Categorization, Category, CategoryFactory, CategoryGroup, Post, PostFactory, PostStatus, Tag,
     TagFactory, Taggable, Tagging,
+};
+pub use email::{
+    Align, Block, CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignFactory, EmailCampaignRecipient,
+    EmailContent, EmailDesign, EmailFont, EmailSection, EmailSectionType, EmailTemplate, HeadingLevel,
+    RecipientStatus, Recurrence,
 };
 pub use faq::{Faq, FaqFactory, FaqType};
 pub use image::{Image, ImageFactory, ImageFolder, ImageFolderFactory, ImageUsage, MediaVisibility};

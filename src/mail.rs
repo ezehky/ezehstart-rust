@@ -81,3 +81,33 @@ pub struct PolicyUpdated {
     pub date: String,
     pub url: String,
 }
+
+/// One campaign, rendered for one reader. Built by hand rather than derived: the body is the
+/// finished HTML from `actions::email_render`, and the unsubscribe headers let mail clients
+/// offer one-click unsubscribe (RFC 8058).
+pub struct CampaignMail {
+    pub from: laravel::mail::Address,
+    pub reply_to: Option<String>,
+    pub subject: String,
+    pub html: String,
+    pub text: String,
+    pub unsubscribe_url: String,
+}
+
+impl Mailable for CampaignMail {
+    fn build(&self) -> laravel::Result<laravel::mail::Message> {
+        let mut message = laravel::mail::Message::new()
+            .from(self.from.clone())
+            .subject(&self.subject)
+            .html(self.html.clone())
+            .text(self.text.clone())
+            .header("List-Unsubscribe", format!("<{}>", self.unsubscribe_url))
+            .header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+
+        if let Some(reply_to) = &self.reply_to {
+            message = message.reply_to(reply_to.as_str());
+        }
+
+        Ok(message)
+    }
+}
