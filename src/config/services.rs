@@ -48,4 +48,65 @@ pub struct PaymentKeys {
     /// The whsec_ signing secret of the webhook endpoint.
     #[env("STRIPE_WEBHOOK_SECRET")]
     pub stripe_webhook_secret: Option<String>,
+
+    #[env("FLUTTERWAVE_ENABLED", default = true)]
+    pub flutterwave_enabled: bool,
+    #[env("FLUTTERWAVE_SECRET_KEY")]
+    pub flutterwave_secret: Option<String>,
+    /// The secret hash set on the dashboard, echoed back in every webhook's verif-hash header.
+    #[env("FLUTTERWAVE_WEBHOOK_HASH")]
+    pub flutterwave_webhook_hash: Option<String>,
+
+    #[env("PAYPAL_ENABLED", default = true)]
+    pub paypal_enabled: bool,
+    #[env("PAYPAL_SANDBOX", default = true)]
+    pub paypal_sandbox: bool,
+    #[env("PAYPAL_CLIENT_ID")]
+    pub paypal_client_id: Option<String>,
+    #[env("PAYPAL_SECRET")]
+    pub paypal_secret: Option<String>,
+    /// The id of the registered webhook, which PayPal's signature check needs.
+    #[env("PAYPAL_WEBHOOK_ID")]
+    pub paypal_webhook_id: Option<String>,
+
+    #[env("OPAY_ENABLED", default = true)]
+    pub opay_enabled: bool,
+    #[env("OPAY_SANDBOX", default = true)]
+    pub opay_sandbox: bool,
+    #[env("OPAY_MERCHANT_ID")]
+    pub opay_merchant_id: Option<String>,
+    #[env("OPAY_PUBLIC_KEY")]
+    pub opay_public: Option<String>,
+    #[env("OPAY_SECRET_KEY")]
+    pub opay_secret: Option<String>,
+    #[env("OPAY_COUNTRY", default = "NG")]
+    pub opay_country: String,
+    /// OPay's own pages disagree on the host, so the one the merchant dashboard names can be
+    /// pinned here.
+    #[env("OPAY_BASE_URL")]
+    pub opay_base_url: Option<String>,
+
+    #[env("MONNIFY_ENABLED", default = true)]
+    pub monnify_enabled: bool,
+    #[env("MONNIFY_SANDBOX", default = true)]
+    pub monnify_sandbox: bool,
+    #[env("MONNIFY_API_KEY")]
+    pub monnify_api_key: Option<String>,
+    #[env("MONNIFY_SECRET_KEY")]
+    pub monnify_secret: Option<String>,
+    #[env("MONNIFY_CONTRACT_CODE")]
+    pub monnify_contract_code: Option<String>,
+
+    #[env("KORAPAY_ENABLED", default = true)]
+    pub korapay_enabled: bool,
+    #[env("KORAPAY_SECRET_KEY")]
+    pub korapay_secret: Option<String>,
+
+    #[env("BACHS_ENABLED", default = true)]
+    pub bachs_enabled: bool,
+    /// sk_live_ talks to the live API, anything else to the sandbox.
+    #[env("BACHS_SECRET_KEY")]
+    pub bachs_secret: Option<String>,
+    #[env("BACHS_WEBHOOK_SECRET")]
+    pub bachs_webhook_secret: Option<String>,
 }

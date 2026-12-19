@@ -341,7 +341,7 @@ async fn fees_need_modify_access_and_are_logged(app: Application) -> laravel::Re
         .assert_ok()
         .assert_inertia()
         .component("admin/Payments")
-        .has_count("vendors", 2);
+        .has_count("vendors", 8);
 
     app.put("/app-splash/payment-fees/paystack")
         .acting_as(&viewer)

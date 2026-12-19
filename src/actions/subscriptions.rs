@@ -234,9 +234,12 @@ pub async fn has_used_trial(user_id: u64) -> laravel::Result<bool> {
         .await
 }
 
-/// Both gateway vendors bill subscriptions, so it's whichever are switched on.
+/// The switched-on vendors whose drivers bill subscriptions.
 pub fn vendor_options() -> Vec<PaymentVendor> {
     gateways::available()
+        .into_iter()
+        .filter(|vendor| vendor.bills_subscriptions())
+        .collect()
 }
 
 pub async fn subscribe_blocked_reason(
@@ -447,6 +450,7 @@ pub async fn subscribe(
             reference: &transaction.reference,
             description: &transaction.description,
             email: &user.email,
+            name: &user.name,
             amount: price.amount,
             currency: &price.currency,
             callback_url: payments::callback_url(vendor, &transaction.reference, false),

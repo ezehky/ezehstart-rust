@@ -14,7 +14,7 @@ pub async fn store(Params(vendor): Params<String>, request: Request) -> laravel:
         .or_abort(404)?;
     let body = request.content().map(|body| body.to_vec()).unwrap_or_default();
 
-    if must_verify() && !gateways::verify_webhook(vendor, &body, &request) {
+    if must_verify() && !gateways::verify_webhook(vendor, &body, &request).await {
         tracing::warn!(vendor = vendor.key(), "payment webhook refused: invalid signature");
 
         return Ok((StatusCode::UNAUTHORIZED, Json(json!({ "status": "refused" }))).into_response());

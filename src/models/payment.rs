@@ -17,16 +17,37 @@ pub enum PaymentVendor {
     Manual,
     Paystack,
     Stripe,
+    Flutterwave,
+    Paypal,
+    Opay,
+    Monnify,
+    Korapay,
+    Bachs,
 }
 
 impl PaymentVendor {
-    pub const GATEWAYS: [PaymentVendor; 2] = [PaymentVendor::Paystack, PaymentVendor::Stripe];
+    pub const GATEWAYS: [PaymentVendor; 8] = [
+        PaymentVendor::Paystack,
+        PaymentVendor::Stripe,
+        PaymentVendor::Flutterwave,
+        PaymentVendor::Paypal,
+        PaymentVendor::Opay,
+        PaymentVendor::Monnify,
+        PaymentVendor::Korapay,
+        PaymentVendor::Bachs,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             PaymentVendor::Manual => "Bank transfer",
             PaymentVendor::Paystack => "Paystack",
             PaymentVendor::Stripe => "Stripe",
+            PaymentVendor::Flutterwave => "Flutterwave",
+            PaymentVendor::Paypal => "PayPal",
+            PaymentVendor::Opay => "OPay",
+            PaymentVendor::Monnify => "Monnify",
+            PaymentVendor::Korapay => "Korapay",
+            PaymentVendor::Bachs => "Bachs",
         }
     }
 
@@ -35,6 +56,12 @@ impl PaymentVendor {
             PaymentVendor::Manual => "manual",
             PaymentVendor::Paystack => "paystack",
             PaymentVendor::Stripe => "stripe",
+            PaymentVendor::Flutterwave => "flutterwave",
+            PaymentVendor::Paypal => "paypal",
+            PaymentVendor::Opay => "opay",
+            PaymentVendor::Monnify => "monnify",
+            PaymentVendor::Korapay => "korapay",
+            PaymentVendor::Bachs => "bachs",
         }
     }
 
@@ -44,6 +71,11 @@ impl PaymentVendor {
 
     pub fn is_manual(self) -> bool {
         self == PaymentVendor::Manual
+    }
+
+    /// The vendors whose drivers bill subscriptions; the rest are never offered for a plan.
+    pub fn bills_subscriptions(self) -> bool {
+        matches!(self, PaymentVendor::Paystack | PaymentVendor::Stripe)
     }
 }
 

@@ -89,6 +89,7 @@ pub async fn checkout(
             reference: &transaction.reference,
             description: &transaction.description,
             email: &user.email,
+            name: &user.name,
             amount: transaction.amount,
             currency: &currency,
             callback_url: callback_url(vendor, &transaction.reference, false),

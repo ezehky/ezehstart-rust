@@ -206,6 +206,7 @@ pub async fn refund(
             payment_id: original
                 .as_ref()
                 .and_then(|original| original.gateway_request_id.as_deref()),
+            checkout_id: original.as_ref().and_then(|original| original.gateway_id.as_deref()),
             refund_reference: &refund.reference,
             amount,
             currency: &currency,
@@ -248,7 +249,7 @@ pub async fn verify(refund: &Transaction) -> laravel::Result<Outcome<Transaction
         return Ok(Err(format!("{} is not configured.", gateway.vendor.label())));
     }
 
-    let result = match gateways::refund_status(gateway.vendor, gateway.gateway_id.as_deref()).await {
+    let result = match gateways::refund_status(gateway.vendor, gateway.gateway_id.as_deref(), &refund.reference).await {
         Ok(result) => result,
         Err(reason) => return Ok(Err(reason)),
     };
