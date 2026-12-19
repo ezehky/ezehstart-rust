@@ -225,7 +225,7 @@ async fn member_uploads_stay_out_of_the_admin_library(app: Application) -> larav
         .assert_inertia()
         .has_count("images.data", 1)
         .equals("images.data.0.id", sites_image.id)
-        .equals("abilities.upload", false);
+        .equals("abilities.create", false);
 
     let role = Role::factory()
         .with_gates([("users.members".to_owned(), GateAccess::View)].into_iter().collect())

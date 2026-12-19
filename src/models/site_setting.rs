@@ -84,6 +84,8 @@ pub struct Accounts {
 pub struct Uploads {
     /// How many images one member may hold. Zero is no limit; administrators are never counted...
     pub user_image_limit: u32,
+    /// How many videos one member may keep. Zero is no limit.
+    pub user_video_limit: u32,
     /// The per-file ceiling, in kilobytes.
     pub max_image_size: u32,
     /// Re-encode JPEG and PNG as WebP, scaled to 2560px on the longest side.
@@ -239,6 +241,7 @@ impl Default for Uploads {
     fn default() -> Self {
         Self {
             user_image_limit: 50,
+            user_video_limit: 25,
             max_image_size: 2048,
             convert_to_webp: true,
         }
@@ -331,6 +334,10 @@ impl Accounts {
 impl Uploads {
     pub fn image_limit(&self) -> Option<u64> {
         (self.user_image_limit > 0).then_some(u64::from(self.user_image_limit))
+    }
+
+    pub fn video_limit(&self) -> Option<u64> {
+        (self.user_video_limit > 0).then_some(u64::from(self.user_video_limit))
     }
 
     pub fn max_image_kilobytes(&self) -> u32 {

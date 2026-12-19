@@ -4,7 +4,6 @@
 //! The stored path is written once and never changes. A rename changes the title, a crop
 //! rewrites the file at the same path, so every page already pointing at an image keeps working.
 
-use std::collections::BTreeMap;
 use std::io::Cursor;
 
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
@@ -15,6 +14,7 @@ use laravel::prelude::*;
 use laravel::storage;
 use serde_json::json;
 
+use crate::actions::media_folders;
 use crate::models::{
     ActivityAction, ActivityLog, Image, ImageFolder, ImageUsage, MediaVisibility, SiteConfig, User, UserType,
 };
@@ -317,7 +317,7 @@ pub async fn create_folder(
         user_id: owner_id,
         parent_id,
         name,
-        slug: folder_slug(name),
+        slug: media_folders::slug(name),
         visibility,
         visible_to_type: audience,
     })
@@ -397,7 +397,7 @@ pub async fn update_folder(
 
     update!(folder {
         name,
-        slug: folder_slug(name),
+        slug: media_folders::slug(name),
         visibility,
         visible_to_type: audience,
     })
@@ -437,45 +437,6 @@ pub async fn delete_folder(actor: &User, folder: ImageFolder, request: &Request)
     .save()
     .await
     .map(drop)
-}
-
-/// The folders this account browses, flattened depth-first for a select, depth in the label.
-pub async fn folder_options(viewer: &User, owner: Option<&User>) -> laravel::Result<Vec<(u64, String)>> {
-    let folders = ImageFolder::query()
-        .filter(ImageFolder::browsable_by(viewer, owner))
-        .order_by(ImageFolder::name)
-        .get()
-        .await?;
-
-    let ids: Vec<u64> = folders.iter().map(|folder| folder.id).collect();
-    let mut children: BTreeMap<Option<u64>, Vec<&ImageFolder>> = BTreeMap::new();
-
-    // A parent this account can't browse would strand its children, so they show at the top...
-    for folder in &folders {
-        let parent = folder.parent_id.filter(|id| ids.contains(id));
-        children.entry(parent).or_default().push(folder);
-    }
-
-    let mut options = Vec::new();
-    let mut stack: Vec<(&ImageFolder, usize)> = children
-        .get(&None)
-        .into_iter()
-        .flatten()
-        .rev()
-        .map(|folder| (*folder, 0))
-        .collect();
-
-    // The depth guard stops a hand-edited cycle from looping forever...
-    while let Some((folder, depth)) = stack.pop() {
-        options.push((folder.id, format!("{}{}", "— ".repeat(depth), folder.name)));
-
-        if depth < 10 {
-            let nested = children.get(&Some(folder.id)).into_iter().flatten().rev();
-            stack.extend(nested.map(|child| (*child, depth + 1)));
-        }
-    }
-
-    Ok(options)
 }
 
 /// Point one field of a record at these images, in order, replacing whatever it held. The blog
@@ -712,13 +673,6 @@ fn file_stem(title: &str) -> String {
     }
 }
 
-fn folder_slug(name: &str) -> String {
-    match name.slug() {
-        slug if slug.is_empty() => name.to_lowercase(),
-        slug => slug,
-    }
-}
-
 async fn sibling(owner_id: Option<u64>, parent_id: Option<u64>, name: &str) -> laravel::Result<Option<ImageFolder>> {
     let owner = match owner_id {
         Some(id) => ImageFolder::user_id.eq(id),
@@ -730,7 +684,7 @@ async fn sibling(owner_id: Option<u64>, parent_id: Option<u64>, name: &str) -> l
     };
 
     ImageFolder::query()
-        .filter(owner & parent & ImageFolder::slug.eq(folder_slug(name)))
+        .filter(owner & parent & ImageFolder::slug.eq(media_folders::slug(name)))
         .first()
         .await
 }

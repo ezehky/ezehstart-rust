@@ -18,6 +18,7 @@ import {
     User as UserIcon,
     UserCog,
     Users,
+    Video,
     type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -52,6 +53,7 @@ const adminNavigation: NavItem[] = [
     { title: 'Policies', href: '/app-splash/policies', icon: FileText, gate: 'static.policies' },
     { title: 'FAQs', href: '/app-splash/faqs', icon: HelpCircle, gate: 'static.faqs' },
     { title: 'Image library', href: '/app-splash/images', icon: Images, gate: 'content.image-library' },
+    { title: 'Video library', href: '/app-splash/videos', icon: Video, gate: 'content.video-library' },
     { title: 'Contact locations', href: '/app-splash/contact-locations', icon: MapPin, gate: 'config.site' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
 ];
@@ -59,6 +61,7 @@ const adminNavigation: NavItem[] = [
 const memberNavigation: NavItem[] = [
     { title: 'Dashboard', href: '/app', icon: LayoutGrid },
     { title: 'Image library', href: '/app/images', icon: Images },
+    { title: 'Video library', href: '/app/videos', icon: Video },
     { title: 'Profile', href: '/app/profile', icon: UserIcon },
     { title: 'Security', href: '/app/security', icon: KeyRound },
 ];

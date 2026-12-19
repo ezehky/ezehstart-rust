@@ -35,7 +35,12 @@ interface SiteConfig {
         inactivity_reminder_days: number;
     };
     site: { cookie_banner: boolean; measurement_id: string };
-    uploads: { user_image_limit: number; max_image_size: number; convert_to_webp: boolean };
+    uploads: {
+        user_image_limit: number;
+        user_video_limit: number;
+        max_image_size: number;
+        convert_to_webp: boolean;
+    };
 }
 
 function DaysField({
@@ -335,11 +340,27 @@ export default function SiteSettings({ config }: { config: SiteConfig }) {
                             <CardHeader>
                                 <CardTitle>Uploads</CardTitle>
                                 <CardDescription>
-                                    The image library. Administrators have no quota: their library is the site's media.
+                                    The media libraries. Administrators have no quota: their library is the site's
+                                    media.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="grid gap-4">
-                                <div className="grid gap-5 sm:grid-cols-2">
+                                <div className="grid gap-5 sm:grid-cols-3">
+                                    <Field
+                                        label="Videos per member"
+                                        htmlFor="user_video_limit"
+                                        error={errors.user_video_limit}
+                                        hint="0 is no limit."
+                                    >
+                                        <Input
+                                            id="user_video_limit"
+                                            name="user_video_limit"
+                                            type="number"
+                                            min={0}
+                                            max={10000}
+                                            defaultValue={config.uploads.user_video_limit}
+                                        />
+                                    </Field>
                                     <Field
                                         label="Images per member"
                                         htmlFor="user_image_limit"

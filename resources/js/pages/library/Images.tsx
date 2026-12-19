@@ -1,25 +1,12 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    Check,
-    Crop,
-    Folder,
-    FolderInput,
-    FolderOpen,
-    FolderPlus,
-    FolderUp,
-    Images as ImagesIcon,
-    Pencil,
-    Search,
-    Trash2,
-    Upload,
-} from 'lucide-react';
+import { ArrowLeft, Check, Crop, FolderInput, FolderUp, Pencil, Search, Trash2, Upload } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Field } from '@/components/field';
 import type { UploadTally } from '@/components/library/batches';
 import { CropDialog } from '@/components/library/crop-dialog';
+import { FolderDialog, FolderList, MoveDialog } from '@/components/library/folders';
 import { UploadDialog } from '@/components/library/upload-dialog';
 import { VisibilityFields, selectClass, type Audience } from '@/components/library/visibility-fields';
 import { PageHeader } from '@/components/page-header';
@@ -43,7 +30,7 @@ interface Props {
     remaining: number | null;
     maxSize: number;
     base: string;
-    abilities: { upload: boolean; import: boolean; modify: boolean; delete: boolean };
+    abilities: { create: boolean; import: boolean; modify: boolean; delete: boolean };
 }
 
 type Panel =
@@ -145,7 +132,7 @@ export default function Images({
                                 <FolderUp /> Import folders
                             </Button>
                         )}
-                        {abilities.upload && (
+                        {abilities.create && (
                             <Button onClick={() => setPanel({ kind: 'upload' })} disabled={remaining === 0}>
                                 <Upload /> Upload
                             </Button>
@@ -155,37 +142,13 @@ export default function Images({
             />
 
             <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
-                <aside className="grid content-start gap-1 text-sm">
-                    <FolderLink active={current === null} depth={0} onClick={() => browse({ folder: null })}>
-                        <ImagesIcon className="size-4" /> All images
-                    </FolderLink>
-                    {folders.map((folder) => (
-                        <FolderLink
-                            key={folder.id}
-                            active={folder.id === current}
-                            depth={folder.label.match(/— /g)?.length ?? 0}
-                            onClick={() => browse({ folder: folder.id })}
-                        >
-                            {folder.id === current ? <FolderOpen className="size-4" /> : <Folder className="size-4" />}
-                            <span className="truncate">{folder.name}</span>
-                            {folder.shared && (
-                                <Badge variant="outline" className="ml-auto px-1 text-[10px]">
-                                    Shared
-                                </Badge>
-                            )}
-                        </FolderLink>
-                    ))}
-                    {abilities.upload && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="mt-2 justify-start"
-                            onClick={() => setPanel({ kind: 'folder', folder: null })}
-                        >
-                            <FolderPlus /> New folder
-                        </Button>
-                    )}
-                </aside>
+                <FolderList
+                    folders={folders}
+                    current={current}
+                    allLabel="All images"
+                    onBrowse={(folder) => browse({ folder })}
+                    onNewFolder={abilities.create ? () => setPanel({ kind: 'folder', folder: null }) : undefined}
+                />
 
                 <div className="grid content-start gap-4">
                     <div className="flex flex-wrap items-center gap-2">
@@ -339,7 +302,8 @@ export default function Images({
             {panel?.kind === 'move' && (
                 <MoveDialog
                     ids={selected}
-                    base={base}
+                    url={`${base}/image-moves`}
+                    noun="image"
                     folders={folders}
                     current={current}
                     onClose={() => setPanel(null)}
@@ -349,7 +313,7 @@ export default function Images({
             {panel?.kind === 'folder' && (
                 <FolderDialog
                     folder={panel.folder}
-                    base={base}
+                    url={`${base}/image-folders`}
                     folders={folders}
                     current={current}
                     isAdmin={isAdmin}
@@ -357,32 +321,6 @@ export default function Images({
                 />
             )}
         </WorkspaceLayout>
-    );
-}
-
-function FolderLink({
-    active,
-    depth,
-    onClick,
-    children,
-}: {
-    active: boolean;
-    depth: number;
-    onClick: () => void;
-    children: React.ReactNode;
-}) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            style={{ paddingLeft: `${0.75 + depth * 0.875}rem` }}
-            className={cn(
-                'flex items-center gap-2 rounded-md py-1.5 pr-2 text-left hover:bg-accent',
-                active && 'bg-accent font-medium',
-            )}
-        >
-            {children}
-        </button>
     );
 }
 
@@ -538,173 +476,6 @@ function EditImageDialog({
                     >
                         {image.url}
                     </a>
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={form.processing}>
-                            Save
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function MoveDialog({
-    ids,
-    base,
-    folders,
-    current,
-    onClose,
-    onMoved,
-}: {
-    ids: number[];
-    base: string;
-    folders: LibraryFolder[];
-    current: number | null;
-    onClose: () => void;
-    onMoved: () => void;
-}) {
-    const form = useForm({ ids, folder_id: current ? String(current) : '' });
-
-    function submit(event: FormEvent) {
-        event.preventDefault();
-        form.post(`${base}/image-moves`, {
-            preserveScroll: true,
-            onSuccess: () => {
-                onMoved();
-                onClose();
-            },
-        });
-    }
-
-    return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
-                <form onSubmit={submit} className="grid gap-5">
-                    <DialogHeader>
-                        <DialogTitle>Move {ids.length} image(s)</DialogTitle>
-                    </DialogHeader>
-                    <Field label="Move to" htmlFor="folder_id" error={form.errors.folder_id}>
-                        <select
-                            id="folder_id"
-                            value={form.data.folder_id}
-                            onChange={(event) => form.setData('folder_id', event.target.value)}
-                            className={selectClass}
-                        >
-                            <option value="">Library root</option>
-                            {folders.map((folder) => (
-                                <option key={folder.id} value={folder.id}>
-                                    {folder.label}
-                                </option>
-                            ))}
-                        </select>
-                    </Field>
-                    <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
-                            Cancel
-                        </Button>
-                        <Button type="submit" disabled={form.processing}>
-                            Move
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function FolderDialog({
-    folder,
-    base,
-    folders,
-    current,
-    isAdmin,
-    onClose,
-}: {
-    folder: LibraryFolder | null;
-    base: string;
-    folders: LibraryFolder[];
-    current: number | null;
-    isAdmin: boolean;
-    onClose: () => void;
-}) {
-    const currentFolder = folders.find((candidate) => candidate.id === current);
-    const form = useForm({
-        name: folder?.name ?? '',
-        parent_id: folder ? '' : current ? String(current) : '',
-        shared: folder?.shared ?? currentFolder?.shared ?? false,
-        visibility: folder?.visibility ?? 'private',
-        visible_to_type: (folder?.visible_to_type ?? '') as Audience,
-    });
-    const parents = folders.filter((candidate) => candidate.shared === form.data.shared);
-
-    function submit(event: FormEvent) {
-        event.preventDefault();
-
-        if (folder) {
-            form.put(`${base}/image-folders/${folder.id}`, { preserveScroll: true, onSuccess: onClose });
-        } else {
-            form.post(`${base}/image-folders`, { onSuccess: onClose });
-        }
-    }
-
-    return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent>
-                <form onSubmit={submit} className="grid gap-5">
-                    <DialogHeader>
-                        <DialogTitle>{folder ? 'Edit folder' : 'New folder'}</DialogTitle>
-                    </DialogHeader>
-                    <Field label="Name" htmlFor="folder_name" error={form.errors.name}>
-                        <Input
-                            id="folder_name"
-                            value={form.data.name}
-                            onChange={(event) => form.setData('name', event.target.value)}
-                            required
-                        />
-                    </Field>
-                    {!folder && isAdmin && (
-                        <Label className="font-normal">
-                            <Checkbox
-                                checked={form.data.shared}
-                                onCheckedChange={(checked) =>
-                                    form.setData({ ...form.data, shared: checked === true, parent_id: '' })
-                                }
-                            />
-                            Shared: owned by the site rather than by me
-                        </Label>
-                    )}
-                    {!folder && (
-                        <Field label="Inside" htmlFor="parent_id" error={form.errors.parent_id}>
-                            <select
-                                id="parent_id"
-                                value={form.data.parent_id}
-                                onChange={(event) => form.setData('parent_id', event.target.value)}
-                                className={selectClass}
-                            >
-                                <option value="">Library root</option>
-                                {parents.map((candidate) => (
-                                    <option key={candidate.id} value={candidate.id}>
-                                        {candidate.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </Field>
-                    )}
-                    {isAdmin && (
-                        <VisibilityFields
-                            idPrefix="folder"
-                            noun="folder"
-                            visibility={form.data.visibility}
-                            audience={form.data.visible_to_type}
-                            onVisibility={(value) => form.setData('visibility', value)}
-                            onAudience={(value) => form.setData('visible_to_type', value)}
-                            errors={form.errors}
-                        />
-                    )}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose}>
                             Cancel

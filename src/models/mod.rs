@@ -6,6 +6,7 @@ mod policy;
 mod role;
 mod site_setting;
 mod user;
+mod video;
 
 pub use account::{DeletionReminder, PasswordHistory, UserDeletionReminder, UserProfile, UserTwoFactor};
 pub use activity_log::{ActivityAction, ActivityLog};
@@ -17,3 +18,4 @@ pub use site_setting::{
     Accounts, ContactLocation, EmailSettings, General, Security, Site, SiteConfig, SiteSetting, Uploads, map_embed_url,
 };
 pub use user::{Preferences, User, UserFactory, UserStatus, UserType};
+pub use video::{Video, VideoFactory, VideoFolder, VideoFolderFactory, VideoProvider, VideoUsage};

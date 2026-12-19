@@ -2,7 +2,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::actions::image_library::{self, FolderSettings};
-use crate::http::handlers::library;
+use crate::http::handlers::library::images;
 use crate::models::{ImageFolder, MediaVisibility, User, UserType};
 
 #[laravel::input]
@@ -22,7 +22,7 @@ pub struct FolderForm {
 
 pub async fn store(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Redirect> {
     let form = request.validate::<FolderForm>().await?;
-    let parent = library::browsable_folder(&user, form.parent_id).await?;
+    let parent = images::browsable_folder(&user, form.parent_id).await?;
     let shared = form.shared && user.is_admin();
 
     // A tree has one owner, or a folder could sit under one nobody who owns it can see...

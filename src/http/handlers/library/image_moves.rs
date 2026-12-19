@@ -1,7 +1,7 @@
 use laravel::prelude::*;
 
 use crate::actions::image_library;
-use crate::http::handlers::library;
+use crate::http::handlers::library::images;
 use crate::models::User;
 
 #[laravel::input]
@@ -16,8 +16,8 @@ pub struct MoveForm {
 /// Refile a selection. An image is only moved where its own library shows the folder.
 pub async fn store(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Redirect> {
     let form = request.validate::<MoveForm>().await?;
-    let folder = library::browsable_folder(&user, form.folder_id).await?;
-    let images = library::manageable(&user, &form.ids).await?;
+    let folder = images::browsable_folder(&user, form.folder_id).await?;
+    let images = images::manageable(&user, &form.ids).await?;
     let selected = images.len();
 
     let moved = image_library::move_images(&user, images, folder.as_ref(), &request).await?;

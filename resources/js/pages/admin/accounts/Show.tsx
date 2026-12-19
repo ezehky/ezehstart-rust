@@ -1,5 +1,5 @@
 import { Form, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, Eye, Images } from 'lucide-react';
+import { ArrowLeft, Eye, Images, Video } from 'lucide-react';
 
 import { formatAction, formatDate, type ActivityLog } from '@/components/activity-list';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -37,6 +37,7 @@ export default function Show({ account, profile, roles, activity }: Props) {
     const canModify = covers(gates[listing.gate], 'modify');
     const canImpersonate = !isAdmin && covers(gates[listing.gate], 'full');
     const canSeeLibrary = !isAdmin && !account.deleted_at && covers(gates['content.image-library'], 'view');
+    const canSeeVideos = !isAdmin && !account.deleted_at && covers(gates['content.video-library'], 'view');
     const inDeletionFlow = account.status === 'pending_deletion' || account.status === 'deleted';
 
     return (
@@ -57,6 +58,13 @@ export default function Show({ account, profile, roles, activity }: Props) {
                             <Button variant="outline" asChild>
                                 <Link href={`/app-splash/members/${account.id}/images`}>
                                     <Images /> Image library
+                                </Link>
+                            </Button>
+                        )}
+                        {canSeeVideos && (
+                            <Button variant="outline" asChild>
+                                <Link href={`/app-splash/members/${account.id}/videos`}>
+                                    <Video /> Video library
                                 </Link>
                             </Button>
                         )}

@@ -9,6 +9,7 @@ pub mod faq_order;
 pub mod faqs;
 pub mod impersonations;
 pub mod member_images;
+pub mod member_videos;
 pub mod members;
 pub mod policies;
 pub mod policy_publications;

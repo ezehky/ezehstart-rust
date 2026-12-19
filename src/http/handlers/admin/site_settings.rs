@@ -57,6 +57,8 @@ pub struct SiteSettingsForm {
     measurement_id: Option<String>,
     #[validate(required, between(0, 100000))]
     user_image_limit: u32,
+    #[validate(required, between(0, 10000))]
+    user_video_limit: u32,
     #[validate(required, between(64, 20480))]
     max_image_size: u32,
     #[serde(default)]
@@ -121,6 +123,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
         site,
         uploads: Uploads {
             user_image_limit: form.user_image_limit,
+            user_video_limit: form.user_video_limit,
             max_image_size: form.max_image_size,
             convert_to_webp: form.convert_to_webp,
         },

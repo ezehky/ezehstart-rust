@@ -11,7 +11,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::{mail, str, url};
 
-use crate::actions::image_library;
+use crate::actions::{image_library, video_library};
 use crate::http::handlers::account::deletion_link;
 use crate::mail::{AccountDeletionCancelled, AccountDeletionScheduled};
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, User, UserDeletionReminder, UserProfile, UserStatus};
@@ -227,6 +227,7 @@ pub async fn hard_delete(
             .await?;
         end_sessions(id).await?;
         let files = image_library::purge(id).await?;
+        video_library::purge(id).await?;
         user.delete().await?;
 
         let mut entry = ActivityLog::entry(action, description).by_maybe(actor).on("user", id);

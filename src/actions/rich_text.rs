@@ -4,6 +4,8 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
+use crate::models::VideoProvider;
+
 const TAGS: &[&str] = &[
     "p",
     "br",
@@ -38,6 +40,7 @@ const TAGS: &[&str] = &[
     "tr",
     "th",
     "td",
+    "iframe",
 ];
 
 const IMAGE_WIDTH: (u32, u32) = (80, 2000);
@@ -50,10 +53,11 @@ pub fn sanitize(html: &str) -> String {
         ("ol", HashSet::from(["start"])),
         ("th", HashSet::from(["colspan", "rowspan"])),
         ("td", HashSet::from(["colspan", "rowspan"])),
+        ("iframe", HashSet::from(["src"])),
     ]);
 
     // Every link gets noopener, so a hand-written target="_blank" can't reach back through window.opener...
-    ammonia::Builder::default()
+    let cleaned = ammonia::Builder::default()
         .tags(TAGS.iter().copied().collect())
         .tag_attributes(attributes)
         .generic_attributes(HashSet::new())
@@ -62,12 +66,54 @@ pub fn sanitize(html: &str) -> String {
             ("img", "width") => image_width(value).map(Cow::Owned),
             ("span", "style") => colours(value).map(Cow::Owned),
             ("a", "target") => (value == "_blank").then_some(Cow::Borrowed(value)),
+            ("iframe", "src") => {
+                VideoProvider::resolve(value).map(|(provider, id)| Cow::Owned(provider.embed_url(&id)))
+            }
             _ => Some(Cow::Borrowed(value)),
         })
         .clean(html)
-        .to_string()
-        .trim()
-        .to_owned()
+        .to_string();
+
+    rebuild_embeds(&cleaned).trim().to_owned()
+}
+
+/// Write every iframe again from nothing but its (already rebuilt) player address. None of the
+/// author's markup survives an iframe: sandbox, allow and referrerpolicy are attributes they could
+/// otherwise set for us. One whose src didn't resolve to an allowed host is dropped, not cleaned,
+/// because there's no version of it we can vouch for.
+fn rebuild_embeds(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+
+    while let Some(start) = rest.find("<iframe") {
+        out.push_str(&rest[..start]);
+
+        let after = &rest[start..];
+        let Some(end) = after.find("</iframe>") else {
+            rest = "";
+            break;
+        };
+
+        let tag = &after[..after.find('>').unwrap_or(end)];
+
+        if let Some(src) = attribute(tag, "src") {
+            out.push_str(&format!(
+                r#"<iframe src="{src}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>"#
+            ));
+        }
+
+        rest = &after[end + "</iframe>".len()..];
+    }
+
+    out.push_str(rest);
+    out
+}
+
+fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let start = tag.find(&format!(" {name}=\""))? + name.len() + 3;
+    let end = tag[start..].find('"')?;
+
+    Some(&tag[start..start + end])
 }
 
 /// The visible text of a fragment, with every tag gone and entities decoded.
@@ -150,5 +196,21 @@ mod tests {
         assert!(clean.contains(r#"rel="noopener noreferrer""#));
         assert!(clean.contains(r#"width="2000""#));
         assert!(clean.contains(r#"<span style="color: red">"#));
+    }
+
+    #[test]
+    fn a_video_embed_is_rebuilt_and_any_other_frame_is_dropped() {
+        let clean = sanitize(
+            r#"<iframe src="https://www.youtube.com/watch?v=dQw4w9WgXcQ" sandbox="allow-scripts" onload="x()"></iframe><iframe src="https://evil.example/frame"></iframe><p>after</p>"#,
+        );
+
+        assert!(
+            clean.starts_with(r#"<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" loading="lazy""#)
+        );
+        assert!(!clean.contains("evil"));
+        assert!(!clean.contains("sandbox"));
+        assert!(!clean.contains("onload"));
+        assert_eq!(clean.matches("<iframe").count(), 1);
+        assert!(clean.ends_with("<p>after</p>"));
     }
 }

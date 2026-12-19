@@ -1,7 +1,7 @@
 use laravel::inertia::Page;
 use laravel::prelude::*;
 
-use crate::http::handlers::library::{self, Filters};
+use crate::http::handlers::library::{Filters, images};
 use crate::models::{User, UserType};
 
 /// One member's library. Their uploads stay out of the admin library on purpose, so this, reached
@@ -13,5 +13,5 @@ pub async fn index(
 ) -> laravel::Result<Page> {
     laravel::abort_unless(user.user_type == UserType::User && user.deleted_at.is_none(), 404)?;
 
-    library::page(&admin, Some(&user), filters).await
+    images::page(&admin, Some(&user), filters).await
 }

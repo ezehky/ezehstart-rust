@@ -1,12 +1,15 @@
+use laravel::db::Builder;
 use laravel::http::UploadedFile;
-use laravel::inertia::{self, Page};
+use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::validation::invalid;
+use serde::Serialize;
 use serde_json::json;
 
 use crate::actions::image_library::{self, FolderSettings, ImageChanges, Placement, Stored};
+use crate::actions::media_folders::{self, FolderSummary};
 use crate::http::handlers::library::{self, Filters};
-use crate::models::{Image, MediaVisibility, User, UserType};
+use crate::models::{Image, ImageFolder, MediaVisibility, SiteConfig, User, UserType};
 
 /// One batch of an upload: ten files at most, because the browser sends a long upload in turns
 /// rather than one request that would outlive its time limit.
@@ -51,7 +54,7 @@ pub struct Selection {
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>, Query(filters): Query<Filters>) -> laravel::Result<Page> {
-    library::page(&user, None, filters).await
+    page(&user, None, filters).await
 }
 
 /// Store a batch and report what became of it in the flash, so the browser can add up a long
@@ -62,7 +65,7 @@ pub async fn store(Authenticated(user): Authenticated<User>, request: Request) -
     // Folder import rebuilds a tree of folders, which is how the site's media arrives, not a member's...
     laravel::abort_if(!form.paths.is_empty() && !user.is_admin(), 403)?;
 
-    let parent = library::browsable_folder(&user, form.folder_id).await?;
+    let parent = browsable_folder(&user, form.folder_id).await?;
     let settings = FolderSettings {
         name: "",
         parent: parent.as_ref(),
@@ -120,7 +123,7 @@ pub async fn update(
 
     let form = request.validate::<ImageForm>().await?;
     let owner: User = image.user().first_or_fail().await?;
-    let folder = library::browsable_folder(&user, form.image_folder_id).await?;
+    let folder = browsable_folder(&user, form.image_folder_id).await?;
 
     if let Some(folder) = &folder
         && !folder.accepts(&owner).await?
@@ -148,7 +151,7 @@ pub async fn update(
 /// Delete a selection. An image something is using stays, and the message says which.
 pub async fn destroy(Authenticated(user): Authenticated<User>, request: Request) -> laravel::Result<Redirect> {
     let form = request.validate::<Selection>().await?;
-    let images = library::manageable(&user, &form.ids).await?;
+    let images = manageable(&user, &form.ids).await?;
     let (mut deleted, mut refused) = (0, Vec::new());
 
     for image in images {
@@ -164,6 +167,138 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, request: Request)
     };
 
     Ok(Redirect::back().with("status", status))
+}
+
+#[derive(Serialize)]
+struct ImageSummary {
+    id: u64,
+    title: String,
+    alt_text: Option<String>,
+    url: String,
+    preview_url: String,
+    mime_type: String,
+    size: u64,
+    width: Option<u32>,
+    height: Option<u32>,
+    image_folder_id: Option<u64>,
+    visibility: MediaVisibility,
+    visible_to_type: Option<UserType>,
+    can_crop: bool,
+    created_at: laravel::time::Timestamp,
+}
+
+/// The library screen. `owner` is one account's library, opened by an administrator from the
+/// member's page; `None` is the viewer's own library, or the site's for an administrator.
+pub async fn page(viewer: &User, owner: Option<&User>, filters: Filters) -> laravel::Result<Page> {
+    let folders = ImageFolder::query()
+        .filter(ImageFolder::browsable_by(viewer, owner))
+        .order_by(ImageFolder::name)
+        .get()
+        .await?;
+    let current = filters
+        .folder
+        .and_then(|id| folders.iter().find(|folder| folder.id == id).cloned());
+
+    let page = listing(viewer, owner, current.as_ref(), &filters)
+        .paginate(library::PER_PAGE)
+        .await?
+        .with_query_string();
+
+    let mut urls = Vec::with_capacity(page.items().len());
+
+    for image in page.items() {
+        urls.push((image.url().await?, image.preview_url().await?));
+    }
+
+    let mut urls = urls.into_iter();
+    let images = page.map(|image| {
+        let (url, preview_url) = urls.next().unwrap_or_default();
+
+        ImageSummary {
+            can_crop: image.can_crop(),
+            id: image.id,
+            title: image.title,
+            alt_text: image.alt_text,
+            url,
+            preview_url,
+            mime_type: image.mime_type,
+            size: image.size,
+            width: image.width,
+            height: image.height,
+            image_folder_id: image.image_folder_id,
+            visibility: image.visibility,
+            visible_to_type: image.visible_to_type,
+            created_at: image.created_at,
+        }
+    });
+
+    let folder_list = media_folders::tree(folders.iter().map(FolderSummary::from).collect());
+
+    let uploads = SiteConfig::load().await?.uploads;
+
+    Ok(inertia::render(
+        "library/Images",
+        props! {
+            images,
+            folders => folder_list,
+            current => current.map(|folder| folder.id),
+            filters,
+            owner => library::owner_summary(owner),
+            remaining => image_library::remaining_for(viewer).await?,
+            maxSize => uploads.max_image_kilobytes(),
+            base => viewer.user_type.dashboard_path(),
+            abilities => library::abilities(viewer, owner, library::IMAGE_GATE).await?,
+        },
+    ))
+}
+
+/// The images this account may manage out of a list of ids it sent. Anything else is dropped
+/// silently: an id the grid never showed is not one to report on.
+pub async fn manageable(user: &User, ids: &[u64]) -> laravel::Result<Vec<Image>> {
+    let images = Image::query().filter(Image::id.is_in(ids.to_vec())).get().await?;
+
+    Ok(images
+        .into_iter()
+        .filter(|image| image.is_manageable_by(user))
+        .collect())
+}
+
+/// A folder this account may file into or under, or a 404: one it can't browse doesn't exist for it.
+pub async fn browsable_folder(user: &User, id: Option<u64>) -> laravel::Result<Option<ImageFolder>> {
+    let Some(id) = id else {
+        return Ok(None);
+    };
+
+    let folder = ImageFolder::query()
+        .filter(ImageFolder::id.eq(id) & ImageFolder::browsable_by(user, None))
+        .first()
+        .await?;
+
+    Ok(Some(folder.or_abort(404)?))
+}
+
+fn listing(viewer: &User, owner: Option<&User>, folder: Option<&ImageFolder>, filters: &Filters) -> Builder<Image> {
+    let mut query = Image::query().filter(Image::visible_to(viewer, owner));
+
+    if let Some(folder) = folder {
+        query = query.filter(Image::image_folder_id.eq(folder.id));
+    }
+
+    if let Some(search) = filters
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|search| !search.is_empty())
+    {
+        query = query.filter(Image::title.contains(search));
+    }
+
+    match filters.sort() {
+        Some("oldest") => query.order_by(Image::created_at).order_by(Image::id),
+        Some("name") => query.order_by(Image::title).order_by(Image::id),
+        Some("largest") => query.order_by(Image::size.desc()).order_by(Image::id.desc()),
+        _ => query.order_by(Image::created_at.desc()).order_by(Image::id.desc()),
+    }
 }
 
 /// The folders above a file on somebody's computer: `Holiday/Beach/sea.jpg` gives Holiday, Beach.

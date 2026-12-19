@@ -46,6 +46,12 @@ pub enum ActivityAction {
     ImageFolderCreate,
     ImageFolderUpdate,
     ImageFolderDelete,
+    VideoAdd,
+    VideoUpdate,
+    VideoDelete,
+    VideoFolderCreate,
+    VideoFolderUpdate,
+    VideoFolderDelete,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.

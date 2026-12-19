@@ -52,6 +52,7 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             route.get("/", member::dashboard::show);
             route.get("/images", library::images::index);
+            route.get("/videos", library::videos::index);
             account_routes(route);
 
             route.middleware(not_impersonating).group(|route| {
@@ -65,6 +66,13 @@ pub fn routes(route: &mut Router) {
                 route.post("/image-folders", library::image_folders::store);
                 route.put("/image-folders/{image_folder}", library::image_folders::update);
                 route.delete("/image-folders/{image_folder}", library::image_folders::destroy);
+                route.post("/videos", library::videos::store);
+                route.put("/videos/{video}", library::videos::update);
+                route.delete("/videos", library::videos::destroy);
+                route.post("/video-moves", library::video_moves::store);
+                route.post("/video-folders", library::video_folders::store);
+                route.put("/video-folders/{video_folder}", library::video_folders::update);
+                route.delete("/video-folders/{video_folder}", library::video_folders::destroy);
                 route.post("/consents", account::consents::store);
                 route.get("/delete-account", account::deletion::edit);
                 route.post("/delete-account", account::deletion::store);
@@ -118,7 +126,10 @@ fn admin_routes(route: &mut Router) {
         .middleware(gate("users.members", Modify));
     route
         .get("/members/{user}/images", admin::member_images::index)
-        .middleware((gate("users.members", View), gate(library::GATE, View)));
+        .middleware((gate("users.members", View), gate(library::IMAGE_GATE, View)));
+    route
+        .get("/members/{user}/videos", admin::member_videos::index)
+        .middleware((gate("users.members", View), gate(library::VIDEO_GATE, View)));
     route
         .post("/members/{user}/impersonation", admin::impersonations::store)
         .middleware(gate("users.members", Full));
@@ -214,33 +225,58 @@ fn admin_routes(route: &mut Router) {
 
     route
         .get("/images", library::images::index)
-        .middleware(gate(library::GATE, View));
+        .middleware(gate(library::IMAGE_GATE, View));
     route.post("/images", library::images::store).middleware((
-        gate(library::GATE, Create),
+        gate(library::IMAGE_GATE, Create),
         LimitUploads::megabytes(210),
         Timeout::after(2.minutes()),
     ));
     route
         .put("/images/{image}", library::images::update)
-        .middleware(gate(library::GATE, Modify));
+        .middleware(gate(library::IMAGE_GATE, Modify));
     route
         .put("/images/{image}/crop", library::image_crops::update)
-        .middleware(gate(library::GATE, Modify));
+        .middleware(gate(library::IMAGE_GATE, Modify));
     route
         .delete("/images", library::images::destroy)
-        .middleware(gate(library::GATE, Full));
+        .middleware(gate(library::IMAGE_GATE, Full));
     route
         .post("/image-moves", library::image_moves::store)
-        .middleware(gate(library::GATE, Modify));
+        .middleware(gate(library::IMAGE_GATE, Modify));
     route
         .post("/image-folders", library::image_folders::store)
-        .middleware(gate(library::GATE, Create));
+        .middleware(gate(library::IMAGE_GATE, Create));
     route
         .put("/image-folders/{image_folder}", library::image_folders::update)
-        .middleware(gate(library::GATE, Modify));
+        .middleware(gate(library::IMAGE_GATE, Modify));
     route
         .delete("/image-folders/{image_folder}", library::image_folders::destroy)
-        .middleware(gate(library::GATE, Full));
+        .middleware(gate(library::IMAGE_GATE, Full));
+
+    route
+        .get("/videos", library::videos::index)
+        .middleware(gate(library::VIDEO_GATE, View));
+    route
+        .post("/videos", library::videos::store)
+        .middleware(gate(library::VIDEO_GATE, Create));
+    route
+        .put("/videos/{video}", library::videos::update)
+        .middleware(gate(library::VIDEO_GATE, Modify));
+    route
+        .delete("/videos", library::videos::destroy)
+        .middleware(gate(library::VIDEO_GATE, Full));
+    route
+        .post("/video-moves", library::video_moves::store)
+        .middleware(gate(library::VIDEO_GATE, Modify));
+    route
+        .post("/video-folders", library::video_folders::store)
+        .middleware(gate(library::VIDEO_GATE, Create));
+    route
+        .put("/video-folders/{video_folder}", library::video_folders::update)
+        .middleware(gate(library::VIDEO_GATE, Modify));
+    route
+        .delete("/video-folders/{video_folder}", library::video_folders::destroy)
+        .middleware(gate(library::VIDEO_GATE, Full));
 
     route
         .get("/contact-locations", admin::contact_locations::edit)

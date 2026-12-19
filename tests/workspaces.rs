@@ -216,6 +216,7 @@ async fn site_settings_are_saved(app: Application) -> laravel::Result<()> {
             ("account_deletion_days", "14"),
             ("inactivity_reminder_days", "30"),
             ("user_image_limit", "0"),
+            ("user_video_limit", "5"),
             ("max_image_size", "4096"),
         ])
         .await
@@ -224,6 +225,7 @@ async fn site_settings_are_saved(app: Application) -> laravel::Result<()> {
     let config = SiteConfig::load().await?;
 
     assert_eq!(config.uploads.image_limit(), None);
+    assert_eq!(config.uploads.video_limit(), Some(5));
     assert_eq!(config.uploads.max_image_kilobytes(), 4096);
     assert!(!config.uploads.convert_to_webp);
 

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::{
     ActivityLog, GateAccess, GateMap, Image, PasswordHistory, Role, UserConsent, UserDeletionReminder, UserProfile,
-    UserTwoFactor,
+    UserTwoFactor, Video,
 };
 
 /// Which workspace an account signs in to. Fixed in code because a workspace is: a new one
@@ -119,6 +119,8 @@ pub struct User {
     pub consents: HasMany<UserConsent>,
     #[has_many]
     pub images: HasMany<Image>,
+    #[has_many]
+    pub videos: HasMany<Video>,
 }
 
 impl User {

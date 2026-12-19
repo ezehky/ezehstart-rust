@@ -1394,6 +1394,7 @@ dependencies = [
  "tokio",
  "totp-rs",
  "tracing",
+ "url",
  "webp",
 ]
 

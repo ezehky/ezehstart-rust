@@ -51,6 +51,7 @@ pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("static.policies", "Policies"),
     ("static.faqs", "FAQs"),
     ("content.image-library", "Image library"),
+    ("content.video-library", "Video library"),
 ];
 
 pub fn full_gates() -> GateMap {
