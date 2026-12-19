@@ -1,8 +1,8 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::ValidateSignature;
+use laravel::http::middleware::{LimitUploads, Timeout, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{account, admin, auth, dashboard, impersonation, member, site};
+use crate::http::handlers::{account, admin, auth, dashboard, impersonation, library, member, site};
 use crate::http::middleware::{gate, not_impersonating, workspace};
 use crate::models::{GateAccess, PolicyType, UserType};
 
@@ -51,9 +51,20 @@ pub fn routes(route: &mut Router) {
         .middleware((Authenticate, workspace(UserType::User)))
         .group(|route| {
             route.get("/", member::dashboard::show);
+            route.get("/images", library::images::index);
             account_routes(route);
 
             route.middleware(not_impersonating).group(|route| {
+                route
+                    .post("/images", library::images::store)
+                    .middleware((LimitUploads::megabytes(210), Timeout::after(2.minutes())));
+                route.put("/images/{image}", library::images::update);
+                route.put("/images/{image}/crop", library::image_crops::update);
+                route.delete("/images", library::images::destroy);
+                route.post("/image-moves", library::image_moves::store);
+                route.post("/image-folders", library::image_folders::store);
+                route.put("/image-folders/{image_folder}", library::image_folders::update);
+                route.delete("/image-folders/{image_folder}", library::image_folders::destroy);
                 route.post("/consents", account::consents::store);
                 route.get("/delete-account", account::deletion::edit);
                 route.post("/delete-account", account::deletion::store);
@@ -105,6 +116,9 @@ fn admin_routes(route: &mut Router) {
     route
         .put("/members/{user}", admin::members::update)
         .middleware(gate("users.members", Modify));
+    route
+        .get("/members/{user}/images", admin::member_images::index)
+        .middleware((gate("users.members", View), gate(library::GATE, View)));
     route
         .post("/members/{user}/impersonation", admin::impersonations::store)
         .middleware(gate("users.members", Full));
@@ -197,6 +211,36 @@ fn admin_routes(route: &mut Router) {
     route
         .delete("/faqs/{faq}", admin::faqs::destroy)
         .middleware(gate("static.faqs", Full));
+
+    route
+        .get("/images", library::images::index)
+        .middleware(gate(library::GATE, View));
+    route.post("/images", library::images::store).middleware((
+        gate(library::GATE, Create),
+        LimitUploads::megabytes(210),
+        Timeout::after(2.minutes()),
+    ));
+    route
+        .put("/images/{image}", library::images::update)
+        .middleware(gate(library::GATE, Modify));
+    route
+        .put("/images/{image}/crop", library::image_crops::update)
+        .middleware(gate(library::GATE, Modify));
+    route
+        .delete("/images", library::images::destroy)
+        .middleware(gate(library::GATE, Full));
+    route
+        .post("/image-moves", library::image_moves::store)
+        .middleware(gate(library::GATE, Modify));
+    route
+        .post("/image-folders", library::image_folders::store)
+        .middleware(gate(library::GATE, Create));
+    route
+        .put("/image-folders/{image_folder}", library::image_folders::update)
+        .middleware(gate(library::GATE, Modify));
+    route
+        .delete("/image-folders/{image_folder}", library::image_folders::destroy)
+        .middleware(gate(library::GATE, Full));
 
     route
         .get("/contact-locations", admin::contact_locations::edit)

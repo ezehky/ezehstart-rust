@@ -215,11 +215,17 @@ async fn site_settings_are_saved(app: Application) -> laravel::Result<()> {
             ("account_deletion", "1"),
             ("account_deletion_days", "14"),
             ("inactivity_reminder_days", "30"),
+            ("user_image_limit", "0"),
+            ("max_image_size", "4096"),
         ])
         .await
         .assert_redirect();
 
     let config = SiteConfig::load().await?;
+
+    assert_eq!(config.uploads.image_limit(), None);
+    assert_eq!(config.uploads.max_image_kilobytes(), 4096);
+    assert!(!config.uploads.convert_to_webp);
 
     assert_eq!(config.general.name, "Ezeh Start");
     assert!(!config.security.registration);

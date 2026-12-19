@@ -3,7 +3,9 @@ use laravel::prelude::*;
 
 use laravel::validation::invalid;
 
-use crate::models::{Accounts, ActivityAction, ActivityLog, EmailSettings, General, Security, Site, SiteConfig, User};
+use crate::models::{
+    Accounts, ActivityAction, ActivityLog, EmailSettings, General, Security, Site, SiteConfig, Uploads, User,
+};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -53,6 +55,12 @@ pub struct SiteSettingsForm {
     cookie_banner: bool,
     #[validate(max_length(24))]
     measurement_id: Option<String>,
+    #[validate(required, between(0, 100000))]
+    user_image_limit: u32,
+    #[validate(required, between(64, 20480))]
+    max_image_size: u32,
+    #[serde(default)]
+    convert_to_webp: bool,
 }
 
 pub async fn edit() -> laravel::Result<Page> {
@@ -111,6 +119,11 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             inactivity_reminder_days: form.inactivity_reminder_days,
         },
         site,
+        uploads: Uploads {
+            user_image_limit: form.user_image_limit,
+            max_image_size: form.max_image_size,
+            convert_to_webp: form.convert_to_webp,
+        },
     };
 
     config.save().await?;

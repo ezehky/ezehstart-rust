@@ -1,5 +1,5 @@
 import { Form, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { ArrowLeft, Eye, Images } from 'lucide-react';
 
 import { formatAction, formatDate, type ActivityLog } from '@/components/activity-list';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -36,6 +36,7 @@ export default function Show({ account, profile, roles, activity }: Props) {
         : { href: '/app-splash/members', title: 'Members', gate: 'users.members' };
     const canModify = covers(gates[listing.gate], 'modify');
     const canImpersonate = !isAdmin && covers(gates[listing.gate], 'full');
+    const canSeeLibrary = !isAdmin && !account.deleted_at && covers(gates['content.image-library'], 'view');
     const inDeletionFlow = account.status === 'pending_deletion' || account.status === 'deleted';
 
     return (
@@ -51,21 +52,29 @@ export default function Show({ account, profile, roles, activity }: Props) {
                 title={account.name}
                 description={account.email}
                 actions={
-                    canImpersonate &&
-                    account.status === 'active' && (
-                        <ConfirmDialog
-                            trigger={
-                                <Button variant="outline">
-                                    <Eye /> View as {account.name.split(' ')[0]}
-                                </Button>
-                            }
-                            title={`View the site as ${account.name}?`}
-                            consequence="You'll see exactly what they see for up to an hour. Account changes stay closed, and both ends are logged under your name."
-                            confirmLabel="View as them"
-                            href={`/app-splash/members/${account.id}/impersonation`}
-                            method="post"
-                        />
-                    )
+                    <>
+                        {canSeeLibrary && (
+                            <Button variant="outline" asChild>
+                                <Link href={`/app-splash/members/${account.id}/images`}>
+                                    <Images /> Image library
+                                </Link>
+                            </Button>
+                        )}
+                        {canImpersonate && account.status === 'active' && (
+                            <ConfirmDialog
+                                trigger={
+                                    <Button variant="outline">
+                                        <Eye /> View as {account.name.split(' ')[0]}
+                                    </Button>
+                                }
+                                title={`View the site as ${account.name}?`}
+                                consequence="You'll see exactly what they see for up to an hour. Account changes stay closed, and both ends are logged under your name."
+                                confirmLabel="View as them"
+                                href={`/app-splash/members/${account.id}/impersonation`}
+                                method="post"
+                            />
+                        )}
+                    </>
                 }
             />
 

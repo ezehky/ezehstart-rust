@@ -5,6 +5,7 @@ import {
     Eye,
     FileText,
     HelpCircle,
+    Images,
     MapPin,
     ChevronsUpDown,
     KeyRound,
@@ -50,12 +51,14 @@ const adminNavigation: NavItem[] = [
     { title: 'Deleted accounts', href: '/app-splash/deleted-accounts', icon: Archive, gate: 'users.deleted' },
     { title: 'Policies', href: '/app-splash/policies', icon: FileText, gate: 'static.policies' },
     { title: 'FAQs', href: '/app-splash/faqs', icon: HelpCircle, gate: 'static.faqs' },
+    { title: 'Image library', href: '/app-splash/images', icon: Images, gate: 'content.image-library' },
     { title: 'Contact locations', href: '/app-splash/contact-locations', icon: MapPin, gate: 'config.site' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
 ];
 
 const memberNavigation: NavItem[] = [
     { title: 'Dashboard', href: '/app', icon: LayoutGrid },
+    { title: 'Image library', href: '/app/images', icon: Images },
     { title: 'Profile', href: '/app/profile', icon: UserIcon },
     { title: 'Security', href: '/app/security', icon: KeyRound },
 ];

@@ -115,3 +115,39 @@ export interface ContactLocation {
     emails: string[];
     map: string;
 }
+
+export type MediaVisibility = 'private' | 'type' | 'public';
+
+export const mediaVisibilityLabels: Record<MediaVisibility, string> = {
+    private: 'Private',
+    type: 'One account type',
+    public: 'Public',
+};
+
+export interface LibraryImage {
+    id: number;
+    title: string;
+    alt_text: string | null;
+    url: string;
+    preview_url: string;
+    mime_type: string;
+    size: number;
+    width: number | null;
+    height: number | null;
+    image_folder_id: number | null;
+    visibility: MediaVisibility;
+    visible_to_type: 'user' | 'admin' | null;
+    can_crop: boolean;
+    created_at: string;
+}
+
+export interface LibraryFolder {
+    id: number;
+    /** The name indented by depth, for a select. */
+    label: string;
+    name: string;
+    parent_id: number | null;
+    shared: boolean;
+    visibility: MediaVisibility;
+    visible_to_type: 'user' | 'admin' | null;
+}

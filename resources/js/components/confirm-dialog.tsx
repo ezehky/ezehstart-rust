@@ -24,6 +24,8 @@ export function ConfirmDialog({
     confirmLabel = 'Delete',
     href,
     method = 'delete',
+    data,
+    onSuccess,
 }: {
     trigger: ReactNode;
     title: string;
@@ -31,6 +33,8 @@ export function ConfirmDialog({
     confirmLabel?: string;
     href: string;
     method?: 'delete' | 'post' | 'put';
+    data?: Record<string, string | number | (string | number)[]>;
+    onSuccess?: () => void;
 }) {
     const [open, setOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
@@ -38,7 +42,9 @@ export function ConfirmDialog({
     function confirm() {
         router.visit(href, {
             method,
+            data,
             preserveScroll: true,
+            onSuccess,
             onStart: () => setProcessing(true),
             onFinish: () => {
                 setProcessing(false);

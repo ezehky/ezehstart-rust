@@ -26,6 +26,7 @@ pub struct SiteConfig {
     pub email: EmailSettings,
     pub accounts: Accounts,
     pub site: Site,
+    pub uploads: Uploads,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -75,6 +76,18 @@ pub struct Accounts {
     pub anonymize_after_deletion: bool,
     pub inactivity_reminder: bool,
     pub inactivity_reminder_days: u32,
+}
+
+/// The media libraries: how much a member may hold, and what happens to a photo on the way in.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Uploads {
+    /// How many images one member may hold. Zero is no limit; administrators are never counted...
+    pub user_image_limit: u32,
+    /// The per-file ceiling, in kilobytes.
+    pub max_image_size: u32,
+    /// Re-encode JPEG and PNG as WebP, scaled to 2560px on the longest side.
+    pub convert_to_webp: bool,
 }
 
 /// The public site: analytics, and the cookie banner in front of it.
@@ -222,6 +235,16 @@ impl Site {
     }
 }
 
+impl Default for Uploads {
+    fn default() -> Self {
+        Self {
+            user_image_limit: 50,
+            max_image_size: 2048,
+            convert_to_webp: true,
+        }
+    }
+}
+
 impl Default for General {
     fn default() -> Self {
         Self {
@@ -302,6 +325,16 @@ impl Accounts {
 
     pub fn inactivity_reminder_days(&self) -> i64 {
         i64::from(self.inactivity_reminder_days.clamp(1, 365))
+    }
+}
+
+impl Uploads {
+    pub fn image_limit(&self) -> Option<u64> {
+        (self.user_image_limit > 0).then_some(u64::from(self.user_image_limit))
+    }
+
+    pub fn max_image_kilobytes(&self) -> u32 {
+        self.max_image_size.clamp(64, 20480)
     }
 }
 

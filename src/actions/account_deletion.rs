@@ -11,6 +11,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::{mail, str, url};
 
+use crate::actions::image_library;
 use crate::http::handlers::account::deletion_link;
 use crate::mail::{AccountDeletionCancelled, AccountDeletionScheduled};
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, User, UserDeletionReminder, UserProfile, UserStatus};
@@ -219,12 +220,13 @@ pub async fn hard_delete(
 ) -> laravel::Result<()> {
     let id = user.id;
 
-    db::transaction(async |_| {
+    let files = db::transaction(async |_| {
         ActivityLog::query()
             .filter(ActivityLog::user_id.eq(id))
             .delete()
             .await?;
         end_sessions(id).await?;
+        let files = image_library::purge(id).await?;
         user.delete().await?;
 
         let mut entry = ActivityLog::entry(action, description).by_maybe(actor).on("user", id);
@@ -235,9 +237,11 @@ pub async fn hard_delete(
 
         entry.save().await?;
 
-        Ok(())
+        Ok(files)
     })
-    .await
+    .await?;
+
+    image_library::delete_files(files).await
 }
 
 /// Put an anonymized row back in the listings. This restores the record, not the person:

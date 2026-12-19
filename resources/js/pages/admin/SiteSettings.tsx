@@ -35,6 +35,7 @@ interface SiteConfig {
         inactivity_reminder_days: number;
     };
     site: { cookie_banner: boolean; measurement_id: string };
+    uploads: { user_image_limit: number; max_image_size: number; convert_to_webp: boolean };
 }
 
 function DaysField({
@@ -325,6 +326,55 @@ export default function SiteSettings({ config }: { config: SiteConfig }) {
                                     name="cookie_banner"
                                     label="Show the cookie banner"
                                     defaultChecked={config.site.cookie_banner}
+                                    disabled={readOnly}
+                                />
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Uploads</CardTitle>
+                                <CardDescription>
+                                    The image library. Administrators have no quota: their library is the site's media.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid gap-4">
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    <Field
+                                        label="Images per member"
+                                        htmlFor="user_image_limit"
+                                        error={errors.user_image_limit}
+                                        hint="0 is no limit."
+                                    >
+                                        <Input
+                                            id="user_image_limit"
+                                            name="user_image_limit"
+                                            type="number"
+                                            min={0}
+                                            max={100000}
+                                            defaultValue={config.uploads.user_image_limit}
+                                        />
+                                    </Field>
+                                    <Field
+                                        label="Largest image (KB)"
+                                        htmlFor="max_image_size"
+                                        error={errors.max_image_size}
+                                        hint="Between 64 and 20,480."
+                                    >
+                                        <Input
+                                            id="max_image_size"
+                                            name="max_image_size"
+                                            type="number"
+                                            min={64}
+                                            max={20480}
+                                            defaultValue={config.uploads.max_image_size}
+                                        />
+                                    </Field>
+                                </div>
+                                <Switch
+                                    name="convert_to_webp"
+                                    label="Save photos as WebP, scaled to 2560px on the longest side"
+                                    defaultChecked={config.uploads.convert_to_webp}
                                     disabled={readOnly}
                                 />
                             </CardContent>

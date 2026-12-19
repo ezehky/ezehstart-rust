@@ -40,6 +40,12 @@ pub enum ActivityAction {
     FaqCreate,
     FaqUpdate,
     FaqDelete,
+    ImageUpload,
+    ImageUpdate,
+    ImageDelete,
+    ImageFolderCreate,
+    ImageFolderUpdate,
+    ImageFolderDelete,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.
