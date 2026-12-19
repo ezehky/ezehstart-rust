@@ -1,7 +1,8 @@
 use laravel::db::seeder;
 use laravel::model::create;
 
-use crate::models::{Role, User, UserType, full_gates};
+use crate::actions::blog;
+use crate::models::{GateAccess, GateMap, Role, User, UserType, full_gates};
 
 /// The roles and the first administrator. Matches on natural keys, so running it again
 /// refreshes rather than doubles.
@@ -18,6 +19,22 @@ pub async fn database() -> laravel::Result<()> {
         }),
     )
     .await?;
+
+    // Ordinary, so it can be renamed or re-gated; only the slug is fixed, because the blog reads
+    // it to hold an author to their own posts. Created once, so access taken away stays away...
+    if Role::first_where(Role::slug.eq(blog::AUTHOR_ROLE)).await?.is_none() {
+        create!(Role {
+            name: "Author",
+            slug: blog::AUTHOR_ROLE,
+            description: "Writes and edits their own blog posts.",
+            gates: GateMap::from([
+                ("content.blogs".to_owned(), GateAccess::Create),
+                ("content.image-library".to_owned(), GateAccess::Create),
+            ]),
+            ..
+        })
+        .await?;
+    }
 
     // Change these credentials before this becomes a real project...
     let admin = User::first_or_create(

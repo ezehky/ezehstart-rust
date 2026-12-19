@@ -48,7 +48,7 @@ const IMAGE_WIDTH: (u32, u32) = (80, 2000);
 pub fn sanitize(html: &str) -> String {
     let attributes = HashMap::from([
         ("a", HashSet::from(["href", "target"])),
-        ("img", HashSet::from(["src", "alt", "width"])),
+        ("img", HashSet::from(["src", "alt", "width", "data-image-id"])),
         ("span", HashSet::from(["style"])),
         ("ol", HashSet::from(["start"])),
         ("th", HashSet::from(["colspan", "rowspan"])),
@@ -64,6 +64,7 @@ pub fn sanitize(html: &str) -> String {
         .link_rel(Some("noopener noreferrer"))
         .attribute_filter(|element, attribute, value| match (element, attribute) {
             ("img", "width") => image_width(value).map(Cow::Owned),
+            ("img", "data-image-id") => value.parse::<u64>().ok().map(|id| Cow::Owned(id.to_string())),
             ("span", "style") => colours(value).map(Cow::Owned),
             ("a", "target") => (value == "_blank").then_some(Cow::Borrowed(value)),
             ("iframe", "src") => {
@@ -114,6 +115,27 @@ fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     let end = tag[start..].find('"')?;
 
     Some(&tag[start..start + end])
+}
+
+/// The library images a stored fragment shows, by the id the editor stamps on each one.
+pub fn image_ids(html: &str) -> Vec<u64> {
+    tags(html, "<img")
+        .filter_map(|tag| attribute(tag, "data-image-id")?.parse().ok())
+        .collect()
+}
+
+/// The videos a stored fragment frames, as (provider, id) pairs read back from each player.
+pub fn video_refs(html: &str) -> Vec<(VideoProvider, String)> {
+    tags(html, "<iframe")
+        .filter_map(|tag| VideoProvider::resolve(attribute(tag, "src")?))
+        .collect()
+}
+
+fn tags<'a>(html: &'a str, opening: &'a str) -> impl Iterator<Item = &'a str> {
+    html.match_indices(opening).filter_map(move |(start, _)| {
+        let rest = &html[start..];
+        rest.find('>').map(|end| &rest[..end])
+    })
 }
 
 /// The visible text of a fragment, with every tag gone and entities decoded.
@@ -212,5 +234,18 @@ mod tests {
         assert!(!clean.contains("onload"));
         assert_eq!(clean.matches("<iframe").count(), 1);
         assert!(clean.ends_with("<p>after</p>"));
+    }
+
+    #[test]
+    fn library_images_and_videos_are_read_back_from_stored_html() {
+        let clean = sanitize(
+            r#"<img src="/a.webp" data-image-id="12"><img src="/b.webp" data-image-id="x1"><iframe src="https://youtu.be/dQw4w9WgXcQ"></iframe>"#,
+        );
+
+        assert_eq!(super::image_ids(&clean), vec![12]);
+        assert_eq!(
+            super::video_refs(&clean),
+            vec![(crate::models::VideoProvider::Youtube, "dQw4w9WgXcQ".to_owned())]
+        );
     }
 }

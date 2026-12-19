@@ -151,3 +151,39 @@ export interface LibraryFolder {
     visibility: MediaVisibility;
     visible_to_type: 'user' | 'admin' | null;
 }
+
+export type PostStatus = 'draft' | 'published' | 'scheduled' | 'archived';
+
+export interface BlogCategory {
+    id: number;
+    name: string;
+    slug: string;
+    parent_id: number | null;
+    description: string | null;
+    flow_order: number;
+    is_active: boolean;
+}
+
+export interface BlogTag {
+    id: number;
+    name: string;
+    slug: string;
+    is_active: boolean;
+}
+
+/** A post as a listing card shows it. */
+export interface PostCard {
+    id: number;
+    title: string;
+    slug: string;
+    excerpt: string;
+    cover: string | null;
+    author: string;
+    published_at: string | null;
+    read_minutes: number;
+    is_featured: boolean;
+    categories: BlogCategory[];
+}
+
+export const postDate = (value: string | null) =>
+    value ? new Date(value).toLocaleDateString(undefined, { dateStyle: 'long' }) : '';

@@ -1,4 +1,5 @@
 mod accounts;
+mod blog;
 mod inspire;
 
 use laravel::schedule::{self, Schedule};
@@ -22,5 +23,9 @@ fn schedule(schedule: &mut Schedule) {
     schedule
         .command("account:send-inactivity-reminders")
         .daily_at("10:00")
+        .without_overlapping();
+    schedule
+        .command("blog:publish-scheduled")
+        .every_minute()
         .without_overlapping();
 }

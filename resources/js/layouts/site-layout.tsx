@@ -18,6 +18,9 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
                         {name}
                     </Link>
                     <nav className="flex items-center gap-2">
+                        <Button asChild variant="ghost" size="sm">
+                            <Link href="/blog">Blog</Link>
+                        </Button>
                         {auth.user ? (
                             <Button asChild size="sm">
                                 <Link href={workspace}>Dashboard</Link>

@@ -1,5 +1,6 @@
 mod account;
 mod activity_log;
+mod blog;
 mod faq;
 mod image;
 mod policy;
@@ -10,6 +11,10 @@ mod video;
 
 pub use account::{DeletionReminder, PasswordHistory, UserDeletionReminder, UserProfile, UserTwoFactor};
 pub use activity_log::{ActivityAction, ActivityLog};
+pub use blog::{
+    Categorizable, Categorization, Category, CategoryFactory, CategoryGroup, Post, PostFactory, PostStatus, Tag,
+    TagFactory, Taggable, Tagging,
+};
 pub use faq::{Faq, FaqFactory, FaqType};
 pub use image::{Image, ImageFactory, ImageFolder, ImageFolderFactory, ImageUsage, MediaVisibility};
 pub use policy::{Policy, PolicyFactory, PolicyStatus, PolicyType, UserConsent};

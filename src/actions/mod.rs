@@ -1,5 +1,6 @@
 pub mod account_deletion;
 pub mod account_lifecycle;
+pub mod blog;
 pub mod file_storage;
 pub mod image_library;
 pub mod impersonation;

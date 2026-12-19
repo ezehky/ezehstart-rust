@@ -1,10 +1,12 @@
 //! The media libraries, the same screens in both workspaces: the rows decide what each account
 //! sees, so nothing here is workspace-specific except the gate in front of the admin routes.
 
+pub mod image_choices;
 pub mod image_crops;
 pub mod image_folders;
 pub mod image_moves;
 pub mod images;
+pub mod video_choices;
 pub mod video_folders;
 pub mod video_moves;
 pub mod videos;

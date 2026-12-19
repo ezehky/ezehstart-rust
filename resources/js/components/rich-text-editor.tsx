@@ -1,9 +1,10 @@
-import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import { EditorContent, mergeAttributes, Node, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
     Bold,
     Heading2,
     Heading3,
+    ImageIcon,
     Italic,
     Link2,
     List,
@@ -11,10 +12,47 @@ import {
     Quote,
     Redo,
     Undo,
+    Video,
     type LucideIcon,
 } from 'lucide-react';
+import { useState } from 'react';
+
+import { ImagePicker, VideoPicker } from '@/components/library/media-picker';
 
 import { cn } from '@/lib/utils';
+
+/** A library image. The id travels with it, so the server can record which images a page uses. */
+const LibraryImage = Node.create({
+    name: 'libraryImage',
+    group: 'block',
+    atom: true,
+    draggable: true,
+    addAttributes() {
+        return {
+            src: { default: null },
+            alt: { default: null },
+            width: { default: null },
+            imageId: {
+                default: null,
+                parseHTML: (element) => element.getAttribute('data-image-id'),
+                renderHTML: (attributes) => (attributes.imageId ? { 'data-image-id': attributes.imageId } : {}),
+            },
+        };
+    },
+    parseHTML: () => [{ tag: 'img[src]' }],
+    renderHTML: ({ HTMLAttributes }) => ['img', mergeAttributes(HTMLAttributes)],
+});
+
+/** A player from the video library. The server rebuilds every frame from its provider and id. */
+const VideoEmbed = Node.create({
+    name: 'videoEmbed',
+    group: 'block',
+    atom: true,
+    draggable: true,
+    addAttributes: () => ({ src: { default: null } }),
+    parseHTML: () => [{ tag: 'iframe[src]' }],
+    renderHTML: ({ HTMLAttributes }) => ['iframe', mergeAttributes(HTMLAttributes, { allowfullscreen: 'true' })],
+});
 
 /**
  * Tiptap with the formatting the server's sanitiser keeps. The HTML it produces is still
@@ -24,13 +62,20 @@ export function RichTextEditor({
     value,
     onChange,
     id,
+    media = false,
 }: {
     value: string;
     onChange: (html: string) => void;
     id?: string;
+    /** Offer images and videos from the libraries. Only for screens whose author can reach them. */
+    media?: boolean;
 }) {
+    const [picking, setPicking] = useState<'image' | 'video' | null>(null);
     const editor = useEditor({
-        extensions: [StarterKit.configure({ heading: { levels: [2, 3, 4] }, link: { openOnClick: false } })],
+        extensions: [
+            StarterKit.configure({ heading: { levels: [2, 3, 4] }, link: { openOnClick: false } }),
+            ...(media ? [LibraryImage, VideoEmbed] : []),
+        ],
         content: value,
         immediatelyRender: false,
         editorProps: {
@@ -114,6 +159,12 @@ export function RichTextEditor({
             run: () => editor.chain().focus().toggleBlockquote().run(),
         },
         { label: 'Link', icon: Link2, active: state?.link, run: setLink },
+        ...(media
+            ? [
+                  { label: 'Image', icon: ImageIcon, run: () => setPicking('image') },
+                  { label: 'Video', icon: Video, run: () => setPicking('video') },
+              ]
+            : []),
         { label: 'Undo', icon: Undo, run: () => editor.chain().focus().undo().run() },
         { label: 'Redo', icon: Redo, run: () => editor.chain().focus().redo().run() },
     ];
@@ -139,6 +190,35 @@ export function RichTextEditor({
                 ))}
             </div>
             <EditorContent editor={editor} />
+            {media && (
+                <>
+                    <ImagePicker
+                        open={picking === 'image'}
+                        onOpenChange={(open) => setPicking(open ? 'image' : null)}
+                        onPick={(image) =>
+                            editor
+                                .chain()
+                                .focus()
+                                .insertContent({
+                                    type: 'libraryImage',
+                                    attrs: { src: image.url, alt: image.alt_text ?? image.title, imageId: image.id },
+                                })
+                                .run()
+                        }
+                    />
+                    <VideoPicker
+                        open={picking === 'video'}
+                        onOpenChange={(open) => setPicking(open ? 'video' : null)}
+                        onPick={(video) =>
+                            editor
+                                .chain()
+                                .focus()
+                                .insertContent({ type: 'videoEmbed', attrs: { src: video.embed_url } })
+                                .run()
+                        }
+                    />
+                </>
+            )}
         </div>
     );
 }

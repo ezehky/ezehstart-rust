@@ -1,18 +1,21 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
 
+import { PostCard } from '@/components/post-card';
 import { Button } from '@/components/ui/button';
 import SiteLayout from '@/layouts/site-layout';
-import type { ContactLocation, Faq, SharedProps } from '@/types';
+import type { ContactLocation, Faq, PostCard as PostCardData, SharedProps } from '@/types';
 
 export default function Home({
     faqs,
     locations,
     canRegister,
+    latestPosts,
 }: {
     faqs: Faq[];
     locations: ContactLocation[];
     canRegister: boolean;
+    latestPosts: PostCardData[];
 }) {
     const { name, auth } = usePage<SharedProps>().props;
 
@@ -47,6 +50,22 @@ export default function Home({
                     </div>
                 </div>
             </section>
+
+            {latestPosts.length > 0 && (
+                <section className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-20 md:px-8">
+                    <div className="flex items-end justify-between gap-4">
+                        <h2 className="text-2xl font-semibold tracking-tight">From the blog</h2>
+                        <Link href="/blog" className="text-sm font-medium underline underline-offset-4">
+                            All posts
+                        </Link>
+                    </div>
+                    <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+                        {latestPosts.map((post) => (
+                            <PostCard key={post.id} post={post} />
+                        ))}
+                    </div>
+                </section>
+            )}
 
             {faqs.length > 0 && (
                 <section id="faqs" className="mx-auto w-full max-w-3xl px-4 py-20 md:px-8">

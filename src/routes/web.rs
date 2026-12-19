@@ -10,6 +10,10 @@ pub fn routes(route: &mut Router) {
     route.get("/", site::home::show);
     route.get("/robots.txt", site::robots::show);
     route.get("/sitemap.xml", site::sitemap::show);
+    route.get("/blog", site::blog::index);
+    // Ahead of the post route, or "feed" would be looked up as a slug...
+    route.get("/blog/feed", site::blog::feed);
+    route.get("/blog/{post:slug}", site::blog::show);
 
     // One page per policy type, at its own slug...
     for policy_type in PolicyType::ALL {
@@ -277,6 +281,63 @@ fn admin_routes(route: &mut Router) {
     route
         .delete("/video-folders/{video_folder}", library::video_folders::destroy)
         .middleware(gate(library::VIDEO_GATE, Full));
+
+    route
+        .get("/posts", admin::posts::index)
+        .middleware(gate("content.blogs", View));
+    route
+        .get("/posts/export", admin::posts::export)
+        .middleware(gate("content.blogs", View));
+    route
+        .get("/posts/create", admin::posts::create)
+        .middleware(gate("content.blogs", Create));
+    route
+        .post("/posts", admin::posts::store)
+        .middleware(gate("content.blogs", Create));
+    route
+        .get("/posts/{post}/edit", admin::posts::edit)
+        .middleware(gate("content.blogs", Modify));
+    route
+        .put("/posts/{post}", admin::posts::update)
+        .middleware(gate("content.blogs", Modify));
+    route
+        .delete("/posts/{post}", admin::posts::destroy)
+        .middleware(gate("content.blogs", Full));
+    route
+        .get("/image-choices", library::image_choices::index)
+        .middleware(gate("content.blogs", Modify));
+    route
+        .get("/video-choices", library::video_choices::index)
+        .middleware(gate("content.blogs", Modify));
+
+    route
+        .get("/categories", admin::categories::index)
+        .middleware(gate("content.categories", View));
+    route
+        .post("/categories", admin::categories::store)
+        .middleware(gate("content.categories", Create));
+    route
+        .post("/category-batches", admin::category_batches::store)
+        .middleware(gate("content.categories", Create));
+    route
+        .put("/categories/{category}", admin::categories::update)
+        .middleware(gate("content.categories", Modify));
+    route
+        .delete("/categories/{category}", admin::categories::destroy)
+        .middleware(gate("content.categories", Full));
+
+    route
+        .get("/tags", admin::tags::index)
+        .middleware(gate("content.tags", View));
+    route
+        .post("/tags", admin::tags::store)
+        .middleware(gate("content.tags", Create));
+    route
+        .put("/tags/{tag}", admin::tags::update)
+        .middleware(gate("content.tags", Modify));
+    route
+        .delete("/tags/{tag}", admin::tags::destroy)
+        .middleware(gate("content.tags", Full));
 
     route
         .get("/contact-locations", admin::contact_locations::edit)
