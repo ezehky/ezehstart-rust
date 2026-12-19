@@ -136,8 +136,9 @@ fn active_members() -> laravel::db::Condition {
 
 /// Active members with no verified address. Money history isn't something a schedule gets
 /// to erase, so once the ledger lands, accounts with rows there must be excluded here.
+/// An account with ledger rows behind it is never pruned, verified or not: the money is a record...
 fn unverified() -> laravel::db::Condition {
-    active_members() & User::email_verified_at.is_null()
+    active_members() & User::email_verified_at.is_null() & !User::transactions.exists()
 }
 
 fn not_reminded_since_seen() -> laravel::db::Condition {

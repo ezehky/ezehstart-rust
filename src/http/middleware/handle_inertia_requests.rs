@@ -2,7 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::actions::{impersonation, policies};
+use crate::actions::{currencies, impersonation, policies};
 use crate::models::{PolicyType, SiteConfig, User};
 
 pub struct HandleInertiaRequests;
@@ -47,9 +47,13 @@ impl inertia::Middleware for HandleInertiaRequests {
             .cookie_banner
             .then(|| json!({ "consent": config.site.asks_for_consent() }));
 
+        let active_currencies = currencies::active().await?;
+        let currency = currencies::for_user(&active_currencies, user.as_ref());
+
         Ok(props! {
             name => config.general.name,
             auth => json!({ "user": user, "gates": gates }),
+            currency,
             status => session.and_then(|session| session.get::<String>("status")),
             impersonating,
             accountDeletion => config.accounts.deletion,

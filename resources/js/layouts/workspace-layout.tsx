@@ -3,6 +3,7 @@ import {
     Activity,
     Archive,
     Cloud,
+    Coins,
     Eye,
     FileText,
     FolderTree,
@@ -15,6 +16,7 @@ import {
     LogOut,
     Menu,
     Newspaper,
+    Receipt,
     Settings,
     ShieldCheck,
     Tags,
@@ -53,6 +55,7 @@ const adminNavigation: NavItem[] = [
     { title: 'Administrators', href: '/app-splash/admins', icon: UserCog, gate: 'users.admins' },
     { title: 'Roles', href: '/app-splash/roles', icon: ShieldCheck, gate: 'users.roles' },
     { title: 'Activity log', href: '/app-splash/activity', icon: Activity, gate: 'users.activity' },
+    { title: 'Transactions', href: '/app-splash/transactions', icon: Receipt, gate: 'finance.transactions' },
     { title: 'Deleted accounts', href: '/app-splash/deleted-accounts', icon: Archive, gate: 'users.deleted' },
     { title: 'Policies', href: '/app-splash/policies', icon: FileText, gate: 'static.policies' },
     { title: 'FAQs', href: '/app-splash/faqs', icon: HelpCircle, gate: 'static.faqs' },
@@ -62,12 +65,14 @@ const adminNavigation: NavItem[] = [
     { title: 'Image library', href: '/app-splash/images', icon: Images, gate: 'content.image-library' },
     { title: 'Video library', href: '/app-splash/videos', icon: Video, gate: 'content.video-library' },
     { title: 'Contact locations', href: '/app-splash/contact-locations', icon: MapPin, gate: 'config.site' },
+    { title: 'Currencies', href: '/app-splash/currencies', icon: Coins, gate: 'config.currencies' },
     { title: 'File storage', href: '/app-splash/file-storage', icon: Cloud, gate: 'config.file-storage' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
 ];
 
 const memberNavigation: NavItem[] = [
     { title: 'Dashboard', href: '/app', icon: LayoutGrid },
+    { title: 'Transactions', href: '/app/transactions', icon: Receipt },
     { title: 'Image library', href: '/app/images', icon: Images },
     { title: 'Video library', href: '/app/videos', icon: Video },
     { title: 'Profile', href: '/app/profile', icon: UserIcon },

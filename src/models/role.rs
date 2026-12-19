@@ -44,6 +44,7 @@ pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("config.site", "Site configuration"),
     ("config.security", "Security"),
     ("config.file-storage", "File storage"),
+    ("config.currencies", "Currencies"),
     ("users.admins", "Administrators"),
     ("users.members", "Members"),
     ("users.roles", "Roles"),
@@ -56,6 +57,7 @@ pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("content.blogs", "Blog posts"),
     ("content.categories", "Categories"),
     ("content.tags", "Tags"),
+    ("finance.transactions", "Transactions"),
 ];
 
 pub fn full_gates() -> GateMap {

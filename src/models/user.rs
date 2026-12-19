@@ -8,7 +8,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    ActivityLog, GateAccess, GateMap, Image, PasswordHistory, Role, UserConsent, UserDeletionReminder, UserProfile,
+    ActivityLog, GateAccess, GateMap, Image, PasswordHistory, Role, Transaction, UserConsent, UserDeletionReminder, UserProfile,
     UserTwoFactor, Video,
 };
 
@@ -90,6 +90,7 @@ pub struct User {
     #[serde(skip)]
     pub preferences: Option<Json<Preferences>>,
     pub timezone: Option<String>,
+    pub currency_id: Option<u64>,
     pub last_seen_at: Option<Timestamp>,
     pub deletion_requested_at: Option<Timestamp>,
     pub deletion_scheduled_at: Option<Timestamp>,
@@ -121,6 +122,8 @@ pub struct User {
     pub images: HasMany<Image>,
     #[has_many]
     pub videos: HasMany<Video>,
+    #[has_many]
+    pub transactions: HasMany<Transaction>,
 }
 
 impl User {

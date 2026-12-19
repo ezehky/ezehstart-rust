@@ -1,8 +1,8 @@
 use laravel::db::seeder;
 use laravel::model::create;
 
-use crate::actions::blog;
-use crate::models::{GateAccess, GateMap, Role, User, UserType, full_gates};
+use crate::actions::{blog, currencies};
+use crate::models::{Currency, GateAccess, RATE_SCALE, GateMap, Role, User, UserType, full_gates};
 
 /// The roles and the first administrator. Matches on natural keys, so running it again
 /// refreshes rather than doubles.
@@ -34,6 +34,33 @@ pub async fn database() -> laravel::Result<()> {
             ..
         })
         .await?;
+    }
+
+    // Only into an empty table: once an administrator has set rates, a re-seed leaves them be...
+    if !Currency::query().exists().await? {
+        for (name, code, symbol, rate, is_active) in [
+            ("Nigerian Naira", "NGN", "₦", "1", true),
+            ("US Dollar", "USD", "$", "0.00065", true),
+            ("British Pound", "GBP", "£", "0.00049", true),
+            ("Euro", "EUR", "€", "0.00057", true),
+            ("Ghanaian Cedi", "GHS", "₵", "0.0078", true),
+            ("Kenyan Shilling", "KES", "KSh", "0.084", false),
+            ("South African Rand", "ZAR", "R", "0.012", false),
+            ("Canadian Dollar", "CAD", "C$", "0.00089", false),
+            ("Indian Rupee", "INR", "₹", "0.054", false),
+            ("UAE Dirham", "AED", "د.إ", "0.0024", false),
+        ] {
+            create!(Currency {
+                name,
+                code,
+                symbol,
+                rate: currencies::parse_rate(rate).unwrap_or(RATE_SCALE),
+                is_default: code == "NGN",
+                is_active,
+                ..
+            })
+            .await?;
+        }
     }
 
     // Change these credentials before this becomes a real project...

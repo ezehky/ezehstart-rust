@@ -63,6 +63,13 @@ pub enum ActivityAction {
     TagCreate,
     TagUpdate,
     TagDelete,
+    TransactionCreate,
+    TransactionConfirm,
+    TransactionReject,
+    CurrencyCreate,
+    CurrencyUpdate,
+    CurrencyDefault,
+    CurrencyDelete,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.

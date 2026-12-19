@@ -43,6 +43,7 @@ export interface Role {
 export interface SharedProps {
     name: string;
     auth: { user: User | null; gates: GateMap };
+    currency: Currency;
     status: string | null;
     impersonating: { minutesRemaining: number } | null;
     accountDeletion: boolean;
@@ -187,3 +188,25 @@ export interface PostCard {
 
 export const postDate = (value: string | null) =>
     value ? new Date(value).toLocaleDateString(undefined, { dateStyle: 'long' }) : '';
+
+export interface Currency {
+    id: number | null;
+    name: string;
+    code: string;
+    symbol: string;
+    symbolPosition: 'before' | 'after';
+    /** Hundred-millionths of one default-currency unit. */
+    rate: number;
+}
+
+export type TransactionStatus =
+    | 'confirmed'
+    | 'queued'
+    | 'processing'
+    | 'failed'
+    | 'cancelled'
+    | 'rejected'
+    | 'refunded'
+    | 'confirmed_but_not_logged';
+
+export type TransactionGroup = 'deposit' | 'withdrawal' | 'purchase' | 'refund' | 'subscription' | 'adjustment';

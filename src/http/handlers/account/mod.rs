@@ -1,4 +1,5 @@
 pub mod consents;
+pub mod currency;
 pub mod deletion;
 pub mod deletion_link;
 pub mod other_sessions;

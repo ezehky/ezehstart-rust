@@ -161,9 +161,9 @@ pub async fn finalize(user: User) -> laravel::Result<Outcome> {
 }
 
 /// History worth keeping the row for. Add each relation that counts the moment the project
-/// grows one: orders, the ledger, enrolments...
+/// grows one: orders, enrolments...
 pub async fn has_history(user: &User) -> laravel::Result<bool> {
-    user.activity_logs().exists().await
+    Ok(user.activity_logs().exists().await? || user.transactions().exists().await?)
 }
 
 /// Strip everything personal but keep the row, so records pointing at it still resolve.

@@ -57,6 +57,8 @@ pub fn routes(route: &mut Router) {
             route.get("/", member::dashboard::show);
             route.get("/images", library::images::index);
             route.get("/videos", library::videos::index);
+            route.get("/transactions", member::transactions::index);
+            route.get("/transactions/export", member::transactions::export);
             account_routes(route);
 
             route.middleware(not_impersonating).group(|route| {
@@ -105,6 +107,7 @@ fn account_routes(route: &mut Router) {
         route.put("/security/two-factor", account::two_factor::update);
         route.delete("/security/two-factor", account::two_factor::destroy);
         route.post("/security/recovery-codes", account::recovery_codes::store);
+        route.put("/currency", account::currency::update);
     });
 }
 
@@ -355,6 +358,36 @@ fn admin_routes(route: &mut Router) {
     route
         .post("/storage-syncs", admin::storage_syncs::store)
         .middleware((gate("config.file-storage", Modify), Timeout::after(2.minutes())));
+
+    route
+        .get("/transactions", admin::transactions::index)
+        .middleware(gate("finance.transactions", View));
+    route
+        .get("/transactions/export", admin::transactions::export)
+        .middleware(gate("finance.transactions", View));
+    route
+        .post("/transactions/{transaction}/settlement", admin::transaction_settlements::store)
+        .middleware(gate("finance.transactions", Modify));
+    route
+        .post("/transaction-adjustments", admin::transaction_adjustments::store)
+        .middleware(gate("finance.transactions", Create));
+
+    route
+        .get("/currencies", admin::currencies::index)
+        .middleware(gate("config.currencies", View));
+    route
+        .post("/currencies", admin::currencies::store)
+        .middleware(gate("config.currencies", Create));
+    route
+        .put("/currencies/{currency}", admin::currencies::update)
+        .middleware(gate("config.currencies", Modify));
+    route
+        .delete("/currencies/{currency}", admin::currencies::destroy)
+        .middleware(gate("config.currencies", Full));
+    // Rebasing every rate reinterprets the whole ledger, so it needs full access...
+    route
+        .put("/default-currency", admin::default_currency::update)
+        .middleware(gate("config.currencies", Full));
 
     route
         .get("/settings", admin::site_settings::edit)
