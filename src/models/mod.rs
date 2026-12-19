@@ -4,6 +4,7 @@ mod blog;
 mod faq;
 mod image;
 mod ledger;
+mod newsletter;
 mod payment;
 mod policy;
 mod role;
@@ -25,12 +26,16 @@ pub use ledger::{
     TransactionCharge, TransactionGroup, TransactionMeta, TransactionStatus, TransactionType, TransactionVia,
     TransactionWallet,
 };
+pub use newsletter::{
+    ANNOUNCEMENT_ICONS, Announcement, AnnouncementFactory, AnnouncementLayout, NewsletterSubscriber,
+    NewsletterSubscriberFactory,
+};
 pub use payment::{PaymentVendor, PaymentWebhook, TransactionGateway, WebhookStatus, WebhookTopic};
 pub use policy::{Policy, PolicyFactory, PolicyStatus, PolicyType, UserConsent};
 pub use role::{ADMIN_GATES, GateAccess, GateMap, Role, RoleFactory, full_gates};
 pub use site_setting::{
-    Accounts, ContactLocation, EmailSettings, FeeTerms, General, Payments, Security, Site, SiteConfig, SiteSetting,
-    Storage, Uploads, map_embed_url,
+    Accounts, ContactLocation, EmailSettings, FeeTerms, General, MailProvider, MailSettings, Newsletter, Payments,
+    Security, Sender, Site, SiteConfig, SiteSetting, Storage, Uploads, map_embed_url,
 };
 pub use subscription::{
     Subscription, SubscriptionFeature, SubscriptionInterval, SubscriptionPlan, SubscriptionPlanFactory,

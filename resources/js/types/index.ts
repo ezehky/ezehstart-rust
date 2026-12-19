@@ -40,6 +40,20 @@ export interface Role {
     users_count?: number;
 }
 
+/** The public popup: the latest live announcement, or the plain newsletter sign-up. */
+export interface Popup {
+    key: string;
+    delay: number;
+    newsletter: boolean;
+    layout: 'stacked' | 'split';
+    title?: string | null;
+    body?: string | null;
+    image?: { url: string; alt: string } | null;
+    icon?: string | null;
+    link_url?: string | null;
+    link_label?: string | null;
+}
+
 export interface SharedProps {
     name: string;
     auth: { user: User | null; gates: GateMap };
@@ -51,6 +65,8 @@ export interface SharedProps {
     legalPages: { label: string; href: string }[];
     analytics: string | null;
     cookieBanner: { consent: boolean } | null;
+    footerNewsletter: boolean;
+    popup: Popup | null;
     [key: string]: unknown;
 }
 

@@ -4,7 +4,8 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::models::{
-    Accounts, ActivityAction, ActivityLog, EmailSettings, General, Security, Site, SiteConfig, Uploads, User,
+    Accounts, ActivityAction, ActivityLog, EmailSettings, General, Newsletter, Security, Site, SiteConfig, Uploads,
+    User,
 };
 
 #[laravel::input]
@@ -63,6 +64,14 @@ pub struct SiteSettingsForm {
     max_image_size: u32,
     #[serde(default)]
     convert_to_webp: bool,
+    #[serde(default)]
+    newsletter: bool,
+    #[serde(default)]
+    newsletter_footer: bool,
+    #[serde(default)]
+    newsletter_popup: bool,
+    #[validate(between(1, 120))]
+    newsletter_popup_delay: Option<u32>,
 }
 
 pub async fn edit() -> laravel::Result<Page> {
@@ -129,6 +138,13 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
         },
         storage: original.storage.clone(),
         payments: original.payments.clone(),
+        mail: original.mail.clone(),
+        newsletter: Newsletter {
+            enabled: form.newsletter,
+            footer: form.newsletter_footer,
+            popup: form.newsletter_popup,
+            popup_delay: form.newsletter_popup_delay.unwrap_or(original.newsletter.popup_delay),
+        },
     };
 
     config.save().await?;

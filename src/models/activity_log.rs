@@ -78,6 +78,11 @@ pub enum ActivityAction {
     CurrencyUpdate,
     CurrencyDefault,
     CurrencyDelete,
+    AnnouncementCreate,
+    AnnouncementUpdate,
+    AnnouncementDelete,
+    NewsletterSubscribe,
+    NewsletterUnsubscribe,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.

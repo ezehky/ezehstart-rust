@@ -14,6 +14,22 @@ pub fn routes(route: &mut Router) {
     // Ahead of the post route, or "feed" would be looked up as a slug...
     route.get("/blog/feed", site::blog::feed);
     route.get("/blog/{post:slug}", site::blog::show);
+    route.post("/newsletter", site::newsletter_subscriptions::store);
+    // Signed, and outside every group so it works straight from the inbox...
+    route
+        .get(
+            "/newsletter/unsubscribe/{newsletter_subscriber}",
+            site::newsletter_unsubscribe::show,
+        )
+        .middleware(ValidateSignature);
+    // One-click unsubscribe: the mail client posts without a CSRF token.
+    route
+        .post(
+            "/newsletter/unsubscribe/{newsletter_subscriber}",
+            site::newsletter_unsubscribe::store,
+        )
+        .middleware(ValidateSignature)
+        .without_middleware::<PreventRequestForgery>();
 
     // One page per policy type, at its own slug...
     for policy_type in PolicyType::ALL {
@@ -467,6 +483,55 @@ fn admin_routes(route: &mut Router) {
     route
         .put("/default-currency", admin::default_currency::update)
         .middleware(gate("config.currencies", Full));
+
+    route
+        .get("/email-senders", admin::email_senders::edit)
+        .middleware(gate("config.email-settings", View));
+    route
+        .put("/email-senders", admin::email_senders::update)
+        .middleware(gate("config.email-settings", Modify));
+    route
+        .get("/email-delivery", admin::email_delivery::edit)
+        .middleware(gate("config.email-settings", View));
+    // Full access: this decides whether the site's mail reaches anybody at all.
+    route
+        .put("/email-delivery", admin::email_delivery::update)
+        .middleware(gate("config.email-settings", Full));
+    route
+        .post("/delivery-tests", admin::delivery_tests::store)
+        .middleware(gate("config.email-settings", Modify));
+
+    route
+        .get("/newsletter", admin::newsletter::index)
+        .middleware(gate("users.newsletter", View));
+    route
+        .get("/newsletter/export", admin::newsletter::export)
+        .middleware(gate("users.newsletter", View));
+    route
+        .post(
+            "/newsletter/{newsletter_subscriber}/membership",
+            admin::newsletter_memberships::store,
+        )
+        .middleware(gate("users.newsletter", Modify));
+    route
+        .delete(
+            "/newsletter/{newsletter_subscriber}/membership",
+            admin::newsletter_memberships::destroy,
+        )
+        .middleware(gate("users.newsletter", Modify));
+
+    route
+        .get("/announcements", admin::announcements::index)
+        .middleware(gate("content.announcements", View));
+    route
+        .post("/announcements", admin::announcements::store)
+        .middleware(gate("content.announcements", Create));
+    route
+        .put("/announcements/{announcement}", admin::announcements::update)
+        .middleware(gate("content.announcements", Modify));
+    route
+        .delete("/announcements/{announcement}", admin::announcements::destroy)
+        .middleware(gate("content.announcements", Full));
 
     route
         .get("/settings", admin::site_settings::edit)

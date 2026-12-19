@@ -11,7 +11,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::{mail, str, url};
 
-use crate::actions::{image_library, video_library};
+use crate::actions::{image_library, newsletter, video_library};
 use crate::http::handlers::account::deletion_link;
 use crate::mail::{AccountDeletionCancelled, AccountDeletionScheduled};
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, User, UserDeletionReminder, UserProfile, UserStatus};
@@ -171,6 +171,8 @@ pub async fn anonymize(mut user: User) -> laravel::Result<()> {
     let id = user.id;
 
     db::transaction(async |_| {
+        newsletter::forget(&user).await?;
+
         update!(user {
             name: "Anonymous User",
             email: format!("deleted-user-{id}@anonymized.local"),
@@ -226,6 +228,7 @@ pub async fn hard_delete(
             .delete()
             .await?;
         end_sessions(id).await?;
+        newsletter::forget(&user).await?;
         let files = image_library::purge(id).await?;
         video_library::purge(id).await?;
         user.delete().await?;

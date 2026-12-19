@@ -1,5 +1,6 @@
 pub mod account_deletion;
 pub mod account_lifecycle;
+pub mod announcements;
 pub mod blog;
 pub mod currencies;
 pub mod file_storage;
@@ -7,7 +8,9 @@ pub mod gateways;
 pub mod image_library;
 pub mod impersonation;
 pub mod ledger;
+pub mod mail_delivery;
 pub mod media_folders;
+pub mod newsletter;
 pub mod one_time_code;
 pub mod passwords;
 pub mod payments;

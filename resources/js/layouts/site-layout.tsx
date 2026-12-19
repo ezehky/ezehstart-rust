@@ -2,12 +2,13 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { Analytics, CookieBanner, openCookieSettings } from '@/components/cookie-consent';
+import { NewsletterForm, SitePopup } from '@/components/newsletter';
 import { Button } from '@/components/ui/button';
 import type { SharedProps } from '@/types';
 
 /** The public site: crawlable pages with a header and a footer that links every legal page. */
 export default function SiteLayout({ children }: { children: ReactNode }) {
-    const { name, auth, legalPages, cookieBanner } = usePage<SharedProps>().props;
+    const { name, auth, legalPages, cookieBanner, footerNewsletter } = usePage<SharedProps>().props;
     const workspace = auth.user?.user_type === 'admin' ? '/app-splash' : '/app';
 
     return (
@@ -42,6 +43,15 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
             <main className="flex-1">{children}</main>
 
             <footer className="border-t">
+                {footerNewsletter && (
+                    <div className="mx-auto grid w-full max-w-6xl gap-3 border-b px-4 py-8 md:grid-cols-2 md:items-center md:px-8">
+                        <div>
+                            <p className="font-medium">Get the newsletter</p>
+                            <p className="text-sm text-muted-foreground">News and updates, now and then.</p>
+                        </div>
+                        <NewsletterForm compact />
+                    </div>
+                )}
                 <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground md:px-8">
                     <span>
                         © {new Date().getFullYear()} {name}
@@ -63,6 +73,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
 
             <Analytics />
             <CookieBanner />
+            <SitePopup />
         </div>
     );
 }

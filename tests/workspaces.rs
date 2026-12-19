@@ -257,6 +257,10 @@ async fn every_screen_renders_its_page(app: Application) -> laravel::Result<()> 
         ("/app-splash/activity", "admin/activity/Index"),
         ("/app-splash/deleted-accounts", "admin/deleted-accounts/Index"),
         ("/app-splash/settings", "admin/SiteSettings"),
+        ("/app-splash/email-delivery", "admin/email/Delivery"),
+        ("/app-splash/email-senders", "admin/email/Senders"),
+        ("/app-splash/newsletter", "admin/Newsletter"),
+        ("/app-splash/announcements", "admin/Announcements"),
         ("/app-splash/profile", "account/Profile"),
         ("/app-splash/security", "account/Security"),
     ] {

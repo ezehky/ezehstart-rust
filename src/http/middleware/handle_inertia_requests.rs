@@ -3,7 +3,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::actions::{currencies, impersonation, policies};
-use crate::models::{PolicyType, SiteConfig, User};
+use crate::models::{Announcement, PolicyType, SiteConfig, User};
 
 pub struct HandleInertiaRequests;
 
@@ -47,6 +47,15 @@ impl inertia::Middleware for HandleInertiaRequests {
             .cookie_banner
             .then(|| json!({ "consent": config.site.asks_for_consent() }));
 
+        // Only the public pages show the popup and the footer form; a workspace never asks.
+        let public = !request.path().starts_with("/app");
+        let newsletter = config.newsletter.clone();
+        let footer_newsletter = public && newsletter.shows_footer();
+        let popup = match public {
+            true => popup(&config).await?,
+            false => None,
+        };
+
         let active_currencies = currencies::active().await?;
         let currency = currencies::for_user(&active_currencies, user.as_ref());
 
@@ -60,6 +69,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             outstandingPolicies => outstanding_policies,
             analytics,
             cookieBanner => cookie_banner,
+            footerNewsletter => footer_newsletter,
+            popup,
             legalPages => PolicyType::ALL
                 .map(|policy_type| json!({ "label": policy_type.default_title(), "href": policy_type.path() })),
         })
@@ -72,4 +83,40 @@ impl inertia::Middleware for HandleInertiaRequests {
     fn error_page(&self) -> Option<&str> {
         Some("Error")
     }
+}
+
+/// The latest live announcement, or failing one the plain newsletter sign-up while its own popup
+/// switch is on. A form that refuses every address is worse than none, so the announcement only
+/// carries the form while sign-ups are open.
+async fn popup(config: &SiteConfig) -> laravel::Result<Option<serde_json::Value>> {
+    let newsletter = &config.newsletter;
+    let delay = newsletter.popup_delay();
+
+    let Some(announcement) = Announcement::current().await? else {
+        return Ok(newsletter
+            .shows_popup()
+            .then(|| json!({ "key": "newsletter", "delay": delay, "newsletter": true, "layout": "stacked" })));
+    };
+
+    let image = match announcement.image_id {
+        Some(id) => match crate::models::Image::find(id).await? {
+            Some(image) => Some(json!({ "url": image.url().await?, "alt": image.alt_text.unwrap_or(image.title) })),
+            None => None,
+        },
+        None => None,
+    };
+    let shows_newsletter = announcement.show_newsletter && newsletter.enabled;
+
+    Ok(Some(json!({
+        "key": announcement.dismiss_key(),
+        "delay": delay,
+        "title": announcement.title,
+        "body": announcement.body,
+        "image": image,
+        "icon": if image.is_none() { announcement.icon.clone() } else { None },
+        "link_url": announcement.link_url,
+        "link_label": announcement.link_label,
+        "newsletter": shows_newsletter,
+        "layout": announcement.layout,
+    })))
 }

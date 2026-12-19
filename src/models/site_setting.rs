@@ -29,6 +29,110 @@ pub struct SiteConfig {
     pub uploads: Uploads,
     pub storage: Storage,
     pub payments: Payments,
+    pub mail: MailSettings,
+    pub newsletter: Newsletter,
+}
+
+/// Where outgoing mail goes and who it comes from. Only the choice lives here: each provider's
+/// keys stay in `.env` (`config::services::MailKeys`), and one without them is never used.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MailSettings {
+    pub provider: MailProvider,
+    /// Every email that doesn't name its own sender. Blank falls back to MAIL_FROM_ADDRESS.
+    pub sender: Sender,
+    /// A domain rather than an address: campaigns send as anything@it...
+    pub custom: Sender,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Sender {
+    pub from: String,
+    pub from_name: String,
+    pub reply_to: String,
+    pub reply_to_name: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum MailProvider {
+    /// Nothing leaves the server: every email is written to the log.
+    #[default]
+    Log,
+    Resend,
+    Brevo,
+    Smtp,
+}
+
+impl MailProvider {
+    pub const ALL: [MailProvider; 4] = [Self::Log, Self::Resend, Self::Brevo, Self::Smtp];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Log => "Log only",
+            Self::Resend => "Resend",
+            Self::Brevo => "Brevo",
+            Self::Smtp => "SMTP",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Log => {
+                "Writes every email to the application log. Nothing is delivered: for development, or until a provider is set up."
+            }
+            Self::Resend => "Sends through the Resend API. Needs a verified sending domain in Resend.",
+            Self::Brevo => {
+                "Sends through the Brevo (formerly Sendinblue) transactional API. Needs a verified sender in Brevo."
+            }
+            Self::Smtp => {
+                "Any provider that offers SMTP: Mailgun, SendGrid, Zoho, Amazon SES, or your host's own mail server."
+            }
+        }
+    }
+
+    pub fn delivers(self) -> bool {
+        self != Self::Log
+    }
+}
+
+/// The public sign-up form. Off closes the form everywhere, popup and footer alike.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Newsletter {
+    pub enabled: bool,
+    pub footer: bool,
+    pub popup: bool,
+    /// Seconds on a page before the popup opens.
+    pub popup_delay: u32,
+}
+
+impl Default for Newsletter {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            footer: true,
+            popup: true,
+            popup_delay: 5,
+        }
+    }
+}
+
+impl Newsletter {
+    pub const MAX_POPUP_DELAY: u32 = 120;
+
+    pub fn shows_footer(&self) -> bool {
+        self.enabled && self.footer
+    }
+
+    pub fn shows_popup(&self) -> bool {
+        self.enabled && self.popup
+    }
+
+    pub fn popup_delay(&self) -> u32 {
+        self.popup_delay.clamp(1, Self::MAX_POPUP_DELAY)
+    }
 }
 
 /// What a checkout adds on top of a purchase. Keyed by `PaymentVendor::key`; a vendor with no

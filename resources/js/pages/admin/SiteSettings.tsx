@@ -41,6 +41,7 @@ interface SiteConfig {
         max_image_size: number;
         convert_to_webp: boolean;
     };
+    newsletter: { enabled: boolean; footer: boolean; popup: boolean; popup_delay: number };
 }
 
 function DaysField({
@@ -398,6 +399,47 @@ export default function SiteSettings({ config }: { config: SiteConfig }) {
                                     defaultChecked={config.uploads.convert_to_webp}
                                     disabled={readOnly}
                                 />
+                            </CardContent>
+                        </Card>
+
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Newsletter</CardTitle>
+                                <CardDescription>
+                                    The sign-up form on the public pages. Turned off, the form disappears everywhere and
+                                    stops accepting addresses.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="grid gap-4">
+                                <Switch
+                                    name="newsletter"
+                                    label="Take newsletter sign-ups"
+                                    defaultChecked={config.newsletter.enabled}
+                                    disabled={readOnly}
+                                />
+                                <Switch
+                                    name="newsletter_footer"
+                                    label="Show the form in the footer"
+                                    defaultChecked={config.newsletter.footer}
+                                    disabled={readOnly}
+                                />
+                                <Switch
+                                    name="newsletter_popup"
+                                    label="Open a sign-up popup when no announcement is running"
+                                    defaultChecked={config.newsletter.popup}
+                                    disabled={readOnly}
+                                />
+                                <div className="sm:max-w-xs">
+                                    <DaysField
+                                        name="newsletter_popup_delay"
+                                        label="Popup delay (seconds)"
+                                        error={errors.newsletter_popup_delay}
+                                        hint="How long a visitor is on a page before the popup opens."
+                                        min={1}
+                                        max={120}
+                                        defaultValue={config.newsletter.popup_delay}
+                                    />
+                                </div>
                             </CardContent>
                         </Card>
 

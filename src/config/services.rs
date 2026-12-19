@@ -110,3 +110,24 @@ pub struct PaymentKeys {
     #[env("BACHS_WEBHOOK_SECRET")]
     pub bachs_webhook_secret: Option<String>,
 }
+
+/// What each mail provider needs. Which one is used is a site setting (Email settings >
+/// Delivery); the keys stay here, so a secret is never saved where an admin could read it back.
+#[derive(Debug, Clone, Section)]
+pub struct MailKeys {
+    #[env("RESEND_API_KEY")]
+    pub resend_key: Option<String>,
+    #[env("BREVO_API_KEY")]
+    pub brevo_key: Option<String>,
+    #[env("MAIL_HOST")]
+    pub smtp_host: Option<String>,
+    #[env("MAIL_PORT")]
+    pub smtp_port: Option<u16>,
+    #[env("MAIL_USERNAME")]
+    pub smtp_username: Option<String>,
+    #[env("MAIL_PASSWORD")]
+    pub smtp_password: Option<String>,
+    /// `smtps` for TLS from the first byte; anything else upgrades with STARTTLS when offered.
+    #[env("MAIL_SCHEME")]
+    pub smtp_scheme: Option<String>,
+}
