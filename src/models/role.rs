@@ -43,6 +43,7 @@ pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("dashboard", "Dashboard"),
     ("config.site", "Site configuration"),
     ("config.security", "Security"),
+    ("config.file-storage", "File storage"),
     ("users.admins", "Administrators"),
     ("users.members", "Members"),
     ("users.roles", "Roles"),

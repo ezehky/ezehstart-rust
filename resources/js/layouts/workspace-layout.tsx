@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
     Archive,
+    Cloud,
     Eye,
     FileText,
     HelpCircle,
@@ -55,6 +56,7 @@ const adminNavigation: NavItem[] = [
     { title: 'Image library', href: '/app-splash/images', icon: Images, gate: 'content.image-library' },
     { title: 'Video library', href: '/app-splash/videos', icon: Video, gate: 'content.video-library' },
     { title: 'Contact locations', href: '/app-splash/contact-locations', icon: MapPin, gate: 'config.site' },
+    { title: 'File storage', href: '/app-splash/file-storage', icon: Cloud, gate: 'config.file-storage' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
 ];
 

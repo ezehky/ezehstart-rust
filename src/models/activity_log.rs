@@ -52,6 +52,7 @@ pub enum ActivityAction {
     VideoFolderCreate,
     VideoFolderUpdate,
     VideoFolderDelete,
+    StorageSync,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.

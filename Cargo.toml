@@ -13,7 +13,7 @@ name = "app"
 ammonia = "4"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 # laravel-rust = { version = "0.4", features = ["database-postgres", "redis", "sqs"] }
-laravel-rust = { version = "0.4", features = ["database-sqlite", "redis", "sqs"] }
+laravel-rust = { version = "0.4", features = ["database-sqlite", "redis", "sqs", "s3"] }
 mimalloc = "0.1"
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 rust_xlsxwriter = "0.106.0"

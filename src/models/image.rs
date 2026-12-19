@@ -1,7 +1,6 @@
 use laravel::db::Condition;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::*;
-use laravel::storage;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
@@ -142,7 +141,7 @@ impl Image {
 
     /// The address every page using this image points at. It never changes, crops included.
     pub async fn url(&self) -> laravel::Result<String> {
-        storage::disk(&self.disk)?.url(&self.file_path).await
+        crate::actions::file_storage::url(&self.disk, &self.file_path).await
     }
 
     /// The URL stamped with the last change, for the library's own tiles: a crop writes over the

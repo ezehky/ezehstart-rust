@@ -127,6 +127,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             max_image_size: form.max_image_size,
             convert_to_webp: form.convert_to_webp,
         },
+        storage: original.storage.clone(),
     };
 
     config.save().await?;

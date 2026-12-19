@@ -14,14 +14,13 @@ use laravel::prelude::*;
 use laravel::storage;
 use serde_json::json;
 
-use crate::actions::media_folders;
+use crate::actions::{file_storage, media_folders};
 use crate::models::{
     ActivityAction, ActivityLog, Image, ImageFolder, ImageUsage, MediaVisibility, SiteConfig, User, UserType,
 };
 
 /// Where uploads land, under the uploader's id so one library is one prefix on disk.
 pub const STORAGE_PATH: &str = "library";
-pub const DISK: &str = "public";
 
 /// Wider than any screen it's shown on, so a full-width hero still looks sharp.
 const MAX_DIMENSION: u32 = 2560;
@@ -97,7 +96,7 @@ pub async fn store(
         prepared.extension
     );
 
-    storage::disk(DISK)?.put(&path, prepared.bytes.as_slice()).await?;
+    let disk = file_storage::put(&path, &prepared.bytes).await?;
 
     let (visibility, audience) = placement.visibility.for_owner(placement.audience, Some(user));
     let image = create!(Image {
@@ -105,7 +104,7 @@ pub async fn store(
         image_folder_id: placement.folder.map(|folder| folder.id),
         title: &title,
         file_path: &path,
-        disk: DISK,
+        disk,
         mime_type: prepared.mime_type,
         extension: prepared.extension,
         size: prepared.bytes.len() as u64,

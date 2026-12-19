@@ -286,6 +286,16 @@ fn admin_routes(route: &mut Router) {
         .middleware(gate("config.site", Modify));
 
     route
+        .get("/file-storage", admin::file_storage::edit)
+        .middleware(gate("config.file-storage", View));
+    route
+        .put("/file-storage", admin::file_storage::update)
+        .middleware(gate("config.file-storage", Modify));
+    route
+        .post("/storage-syncs", admin::storage_syncs::store)
+        .middleware((gate("config.file-storage", Modify), Timeout::after(2.minutes())));
+
+    route
         .get("/settings", admin::site_settings::edit)
         .middleware(gate("config.site", View));
     route

@@ -27,6 +27,17 @@ pub struct SiteConfig {
     pub accounts: Accounts,
     pub site: Site,
     pub uploads: Uploads,
+    pub storage: Storage,
+}
+
+/// Where new uploads go. Only the switch and the public address live here; the keys stay
+/// in `.env` (see `config::services::R2`)...
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Storage {
+    pub cloud: bool,
+    /// Overrides R2_PUBLIC_URL, kept without a trailing slash.
+    pub public_url: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

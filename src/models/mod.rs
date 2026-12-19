@@ -15,7 +15,8 @@ pub use image::{Image, ImageFactory, ImageFolder, ImageFolderFactory, ImageUsage
 pub use policy::{Policy, PolicyFactory, PolicyStatus, PolicyType, UserConsent};
 pub use role::{ADMIN_GATES, GateAccess, GateMap, Role, RoleFactory, full_gates};
 pub use site_setting::{
-    Accounts, ContactLocation, EmailSettings, General, Security, Site, SiteConfig, SiteSetting, Uploads, map_embed_url,
+    Accounts, ContactLocation, EmailSettings, General, Security, Site, SiteConfig, SiteSetting, Storage, Uploads,
+    map_embed_url,
 };
 pub use user::{Preferences, User, UserFactory, UserStatus, UserType};
 pub use video::{Video, VideoFactory, VideoFolder, VideoFolderFactory, VideoProvider, VideoUsage};
