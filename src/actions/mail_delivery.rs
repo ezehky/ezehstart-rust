@@ -85,10 +85,10 @@ pub fn is_email(value: &str) -> bool {
     }
 }
 
-/// The bare domain of the custom sender, from the address the Sender tab stores.
-pub fn custom_domain(config: &SiteConfig) -> Option<String> {
-    let from = config.mail.custom.from.trim();
+/// The bare domain of the custom sender, from what was typed on the Sender tab.
+pub fn custom_domain(from: &str) -> Option<String> {
     let domain = from
+        .trim()
         .trim_start_matches("https://")
         .trim_start_matches("http://")
         .trim_start_matches("www.")
@@ -97,7 +97,7 @@ pub fn custom_domain(config: &SiteConfig) -> Option<String> {
         .unwrap_or_default()
         .to_ascii_lowercase();
 
-    (!domain.is_empty() && domain.contains('.')).then_some(domain)
+    (!domain.is_empty() && domain.contains('.') && !domain.contains(char::is_whitespace)).then_some(domain)
 }
 
 /// Who an email comes from and where replies go, once the Sender tab has had its say.
@@ -497,9 +497,10 @@ mod tests {
 
     #[test]
     fn the_custom_domain_is_read_from_a_url() {
-        let mut config = SiteConfig::default();
-        config.mail.custom.from = "https://www.Example.com/path".to_owned();
-
-        assert_eq!(custom_domain(&config).as_deref(), Some("example.com"));
+        assert_eq!(
+            custom_domain("https://www.Example.com/path").as_deref(),
+            Some("example.com")
+        );
+        assert_eq!(custom_domain("not a domain"), None);
     }
 }

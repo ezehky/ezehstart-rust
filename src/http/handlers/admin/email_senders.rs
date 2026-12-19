@@ -50,8 +50,8 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
     let text = |value: Option<String>| value.map(|value| value.trim().to_owned()).unwrap_or_default();
 
     let custom_domain = text(form.custom_domain);
-    config.mail.custom.from = custom_domain.clone();
-    if !custom_domain.is_empty() && mail_delivery::custom_domain(&config).is_none() {
+    let domain = mail_delivery::custom_domain(&custom_domain);
+    if !custom_domain.is_empty() && domain.is_none() {
         invalid!(custom_domain => "Enter a domain, like yourdomain.com.");
     }
 
@@ -62,7 +62,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
         reply_to_name: text(form.reply_to_name),
     };
     config.mail.custom = Sender {
-        from: mail_delivery::custom_domain(&config).unwrap_or_default(),
+        from: domain.unwrap_or_default(),
         from_name: text(form.custom_from_name),
         reply_to: text(form.custom_reply_to),
         reply_to_name: text(form.custom_reply_to_name),
