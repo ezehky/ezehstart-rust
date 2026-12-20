@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { SearchFilter } from '@/components/data-table';
 import { Field } from '@/components/field';
+import { ImportDialog } from '@/components/import-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
@@ -33,9 +34,12 @@ export default function Tags({ tags, filters }: { tags: Paginated<Row>; filters:
                 description="Labels on posts. Writers add new ones from the editor; deleting one only takes it off its posts."
                 actions={
                     covers(access, 'create') && (
-                        <Button onClick={() => setEditing('new')}>
-                            <Plus /> New tag
-                        </Button>
+                        <>
+                            <ImportDialog url="/app-splash/tags/import" subject="tags" columns={['name']} />
+                            <Button onClick={() => setEditing('new')}>
+                                <Plus /> New tag
+                            </Button>
+                        </>
                     )
                 }
             />

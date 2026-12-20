@@ -108,6 +108,7 @@ pub enum ActivityAction {
     NotificationTypeUpdate,
     NotificationTypeDelete,
     DataExport,
+    Import,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.

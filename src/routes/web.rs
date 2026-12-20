@@ -281,6 +281,9 @@ fn admin_routes(route: &mut Router) {
         .post("/faqs", admin::faqs::store)
         .middleware(gate("static.faqs", Create));
     route
+        .post("/faqs/import", admin::faq_imports::store)
+        .middleware(gate("static.faqs", Create));
+    route
         .put("/faqs/order", admin::faq_order::update)
         .middleware(gate("static.faqs", Modify));
     route
@@ -415,6 +418,9 @@ fn admin_routes(route: &mut Router) {
         .post("/categories", admin::categories::store)
         .middleware(gate("content.categories", Create));
     route
+        .post("/categories/import", admin::category_imports::store)
+        .middleware(gate("content.categories", Create));
+    route
         .post("/category-batches", admin::category_batches::store)
         .middleware(gate("content.categories", Create));
     route
@@ -429,6 +435,9 @@ fn admin_routes(route: &mut Router) {
         .middleware(gate("content.tags", View));
     route
         .post("/tags", admin::tags::store)
+        .middleware(gate("content.tags", Create));
+    route
+        .post("/tags/import", admin::tag_imports::store)
         .middleware(gate("content.tags", Create));
     route
         .put("/tags/{tag}", admin::tags::update)

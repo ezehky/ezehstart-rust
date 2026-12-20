@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Field } from '@/components/field';
 import { selectClass } from '@/components/library/visibility-fields';
+import { ImportDialog } from '@/components/import-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -51,6 +52,12 @@ export default function Categories({ categories, nextOrder }: { categories: Row[
                 actions={
                     covers(access, 'create') && (
                         <>
+                            <ImportDialog
+                                url="/app-splash/categories/import"
+                                subject="categories"
+                                columns={['name']}
+                                optional={['description', 'order', 'parent']}
+                            />
                             <Button variant="outline" onClick={() => setBatch(true)}>
                                 <ListPlus /> Add several
                             </Button>

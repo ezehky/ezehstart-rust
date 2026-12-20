@@ -84,6 +84,7 @@ export interface SharedProps {
     auth: { user: User | null; gates: GateMap };
     currency: Currency;
     status: string | null;
+    importReport: { imported: number; unchanged: number; skipped: string[] } | null;
     impersonating: { minutesRemaining: number } | null;
     accountDeletion: boolean;
     dataExport: boolean;

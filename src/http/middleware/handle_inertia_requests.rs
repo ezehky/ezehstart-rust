@@ -83,6 +83,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             auth => json!({ "user": user, "gates": gates }),
             currency,
             status => session.and_then(|session| session.get::<String>("status")),
+            importReport => session.and_then(|session| session.get::<serde_json::Value>("importReport")),
             impersonating,
             accountDeletion => config.accounts.deletion,
             dataExport => config.accounts.data_export,

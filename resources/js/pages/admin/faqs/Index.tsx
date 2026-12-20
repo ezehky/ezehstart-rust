@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Field, InputError } from '@/components/field';
+import { ImportDialog } from '@/components/import-dialog';
 import { PageHeader } from '@/components/page-header';
 import { RichTextEditor } from '@/components/rich-text-editor';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +39,16 @@ export default function Index({ faqs, groups }: { faqs: Faq[]; groups: Group[] }
             <PageHeader
                 title="FAQs"
                 description="Questions and answers for the landing page. Hidden questions stay here but aren't shown to visitors."
+                actions={
+                    covers(access, 'create') && (
+                        <ImportDialog
+                            url="/app-splash/faqs/import"
+                            subject="questions"
+                            columns={['question', 'answer']}
+                            optional={['section']}
+                        />
+                    )
+                }
             />
 
             {groups.map((group) => {

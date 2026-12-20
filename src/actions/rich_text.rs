@@ -45,6 +45,15 @@ const TAGS: &[&str] = &[
 
 const IMAGE_WIDTH: (u32, u32) = (80, 2000);
 
+/// Text typed in a spreadsheet or a plain field, read as Markdown and stored the way the editor's
+/// own output is: through `sanitize`, so raw HTML in it is held to the same allowlist.
+pub fn from_markdown(text: &str) -> String {
+    let mut html = String::new();
+    pulldown_cmark::html::push_html(&mut html, pulldown_cmark::Parser::new(text));
+
+    sanitize(&html)
+}
+
 pub fn sanitize(html: &str) -> String {
     let attributes = HashMap::from([
         ("a", HashSet::from(["href", "target"])),

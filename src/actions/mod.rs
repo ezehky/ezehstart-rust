@@ -17,6 +17,7 @@ pub mod file_storage;
 pub mod gateways;
 pub mod image_library;
 pub mod impersonation;
+pub mod imports;
 pub mod ledger;
 pub mod mail_delivery;
 pub mod media_folders;
