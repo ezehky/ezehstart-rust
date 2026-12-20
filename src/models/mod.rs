@@ -15,7 +15,10 @@ mod subscription;
 mod user;
 mod video;
 
-pub use account::{DeletionReminder, Passkey, PasswordHistory, UserDeletionReminder, UserProfile, UserTwoFactor};
+pub use account::{
+    DeletionReminder, Passkey, PasswordHistory, SocialProvider, UserConnectedAccount, UserDeletionReminder, UserProfile,
+    UserTwoFactor,
+};
 pub use activity_log::{ActivityAction, ActivityLog};
 pub use blog::{
     Categorizable, Categorization, Category, CategoryFactory, CategoryGroup, Post, PostFactory, PostStatus, Tag,

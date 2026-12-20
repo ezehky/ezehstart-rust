@@ -4,6 +4,7 @@ use laravel::validation::PasswordRule;
 use laravel::{Application, inertia, model};
 
 use crate::actions::mail_delivery::{self, SiteTransport};
+use crate::actions::social_accounts;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::routes;
@@ -25,6 +26,7 @@ pub fn configure() -> ApplicationBuilder {
             app.instance(PasswordRule::min(8).letters().numbers());
             app.mail()
                 .extend(mail_delivery::MAILER, async |_app, _mailer| Ok(SiteTransport));
+            app.social().extend("facebook", |_| social_accounts::Facebook);
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();

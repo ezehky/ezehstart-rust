@@ -55,6 +55,10 @@ pub fn routes(route: &mut Router) {
         .post("/webhooks/payments/{vendor}", payments::webhooks::store)
         .without_middleware::<PreventRequestForgery>();
 
+    // Outside the guest group: signed in, the same round trip connects a provider instead...
+    route.get("/auth/{provider}/redirect", auth::social_redirects::show);
+    route.get("/auth/{provider}/callback", auth::social_callbacks::show);
+
     // Outside every group: the link has to work straight from the email, signed in or not...
     route
         .get("/account/restore/{user}", account::deletion_link::show)
@@ -111,6 +115,10 @@ pub fn routes(route: &mut Router) {
                     member::subscription_cancellations::destroy,
                 );
                 route.put("/notification-preferences", account::notification_preferences::update);
+                route.delete(
+                    "/security/connected-accounts/{provider}",
+                    account::connected_accounts::destroy,
+                );
                 // A support session looks at what a member sees; it never walks off with a copy...
                 route.get("/data-export", account::data_export::show);
                 route.get("/data-export/file", account::data_export_file::show);

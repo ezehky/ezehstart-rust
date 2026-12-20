@@ -21,6 +21,8 @@ interface SiteConfig {
         two_factor: boolean;
         passkeys: boolean;
         captcha: boolean;
+        social_sign_in: boolean;
+        social_providers_off: string[];
     };
     email: {
         verification: boolean;
@@ -93,9 +95,11 @@ function Switch({
 export default function SiteSettings({
     config,
     captchaConfigured,
+    socialProviders,
 }: {
     config: SiteConfig;
     captchaConfigured: boolean;
+    socialProviders: { slug: string; label: string; configured: boolean }[];
 }) {
     const { gates } = usePage<SharedProps>().props.auth;
     const readOnly = !covers(gates['config.site'], 'modify');
@@ -188,6 +192,34 @@ export default function SiteSettings({
                                         {!captchaConfigured &&
                                             ' TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are not set, so it stays off until they are.'}
                                     </p>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Switch
+                                        name="social_sign_in"
+                                        label="Offer sign-in with Google, GitHub or Facebook to members"
+                                        defaultChecked={config.security.social_sign_in}
+                                        disabled={readOnly}
+                                    />
+                                    <div className="ml-6 grid gap-2">
+                                        {socialProviders.map((provider) => (
+                                            <Label key={provider.slug} className="font-normal">
+                                                <Checkbox
+                                                    name="social_providers[]"
+                                                    value={provider.slug}
+                                                    defaultChecked={
+                                                        !config.security.social_providers_off.includes(provider.slug)
+                                                    }
+                                                    disabled={readOnly}
+                                                />
+                                                {provider.label}
+                                                {!provider.configured && (
+                                                    <span className="text-xs text-muted-foreground">
+                                                        (no keys in .env, so not offered)
+                                                    </span>
+                                                )}
+                                            </Label>
+                                        ))}
+                                    </div>
                                 </div>
                                 <div className="grid gap-5 sm:grid-cols-3">
                                     <Field

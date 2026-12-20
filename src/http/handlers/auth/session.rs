@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::invalid;
 
-use crate::actions::{captcha, impersonation, two_factor};
+use crate::actions::{captcha, impersonation, social_accounts, two_factor};
 use crate::http::handlers::auth::two_factor_challenge;
 use crate::http::handlers::dashboard;
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, User};
@@ -34,6 +34,7 @@ pub async fn create(request: Request) -> laravel::Result<Page> {
             canRegister => config.security.registration,
             passkeys => config.security.passkeys,
             captchaRequired => captcha::login_challenged(&request).await?,
+            socialProviders => social_accounts::buttons(&config),
         },
     ))
 }

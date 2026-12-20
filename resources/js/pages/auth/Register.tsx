@@ -6,11 +6,19 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { type SocialProvider, SocialSignIn } from '@/components/social-sign-in';
 import AuthLayout from '@/layouts/auth-layout';
 
-export default function Register({ policies }: { policies: { title: string; href: string }[] }) {
+export default function Register({
+    policies,
+    socialProviders,
+}: {
+    policies: { title: string; href: string }[];
+    socialProviders: SocialProvider[];
+}) {
     return (
         <AuthLayout title="Create an account" description="It takes less than a minute.">
+            <SocialSignIn providers={socialProviders} />
             <Form
                 action="/register"
                 method="post"

@@ -9,7 +9,7 @@ use laravel::prelude::*;
 
 use serde_json::json;
 
-use crate::actions::{OneTimeCode, captcha, email_templates, policies};
+use crate::actions::{OneTimeCode, captcha, email_templates, policies, social_accounts};
 use crate::http::handlers::{auth::email_verification, dashboard};
 use crate::mail::Welcome;
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, SystemEmail, User};
@@ -32,7 +32,7 @@ pub struct Register {
 }
 
 pub async fn create() -> laravel::Result<Page> {
-    ensure_open().await?;
+    let config = ensure_open().await?;
 
     let policies: Vec<_> = policies::requiring_consent()
         .await?
@@ -40,7 +40,10 @@ pub async fn create() -> laravel::Result<Page> {
         .map(|policy| json!({ "title": policy.title, "href": policy.url() }))
         .collect();
 
-    Ok(inertia::render("auth/Register", props! { policies }))
+    Ok(inertia::render(
+        "auth/Register",
+        props! { policies, socialProviders => social_accounts::buttons(&config) },
+    ))
 }
 
 pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redirect> {
@@ -74,15 +77,26 @@ pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redire
         .save()
         .await?;
 
-    let verification = OneTimeCode::email_verification(&user);
-    let code = match config.email.verification {
+    let code = send_welcome(&user, &config).await?;
+
+    Ok(match code {
+        Some(_) => redirect!(email_verification::show),
+        None => redirect!(dashboard::show),
+    })
+}
+
+/// The welcome email, carrying a verification code while verification is on and the address
+/// hasn't been verified already. Returns the code, so the caller knows where to send them next.
+pub async fn send_welcome(user: &User, config: &SiteConfig) -> laravel::Result<Option<String>> {
+    let verification = OneTimeCode::email_verification(user);
+    let code = match config.email.verification && !user.has_verified_email() {
         true => Some(verification.issue().await?),
         false => None,
     };
 
     let redesigned = email_templates::system_mail(
         SystemEmail::Welcome,
-        &user,
+        user,
         &[
             ("welcome.code", code.clone().unwrap_or_default()),
             ("welcome.expires_minutes", verification.lifetime_minutes().to_string()),
@@ -91,9 +105,9 @@ pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redire
     )
     .await?;
     match redesigned {
-        Some(redesigned) => mail::to(&user).send(redesigned).await?,
+        Some(redesigned) => mail::to(user).send(redesigned).await?,
         None => {
-            mail::to(&user)
+            mail::to(user)
                 .send(Welcome {
                     app_name: config.general.name.clone(),
                     name: user.name.clone(),
@@ -104,10 +118,7 @@ pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redire
         }
     };
 
-    Ok(match code {
-        Some(_) => redirect!(email_verification::show),
-        None => redirect!(dashboard::show),
-    })
+    Ok(code)
 }
 
 /// Closing registration closes the route, not just the link to it...

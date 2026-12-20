@@ -4,5 +4,7 @@ pub mod passkey_session;
 pub mod password_reset;
 pub mod registration;
 pub mod session;
+pub mod social_callbacks;
+pub mod social_redirects;
 pub mod two_factor_challenge;
 pub mod verification_code;

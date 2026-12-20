@@ -1,4 +1,4 @@
-use app::models::{GateAccess, Role, SiteConfig, User, full_gates};
+use app::models::{GateAccess, Role, SiteConfig, SocialProvider, User, full_gates};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -218,6 +218,8 @@ async fn site_settings_are_saved(app: Application) -> laravel::Result<()> {
             ("user_image_limit", "0"),
             ("user_video_limit", "5"),
             ("max_image_size", "4096"),
+            ("social_sign_in", "1"),
+            ("social_providers[]", "github"),
         ])
         .await
         .assert_redirect();
@@ -232,6 +234,12 @@ async fn site_settings_are_saved(app: Application) -> laravel::Result<()> {
     assert_eq!(config.general.name, "Ezeh Start");
     assert!(!config.security.registration);
     assert_eq!(config.security.login_max_attempts, 3);
+    assert!(config.security.social_sign_in);
+    assert_eq!(
+        config.security.social_providers_off,
+        [SocialProvider::Google, SocialProvider::Facebook],
+        "a provider left unticked is switched off"
+    );
     assert!(config.accounts.deletion);
     assert_eq!(config.accounts.deletion_days, 14);
     assert!(!config.accounts.anonymize_after_deletion);

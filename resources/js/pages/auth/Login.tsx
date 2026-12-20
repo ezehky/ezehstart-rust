@@ -3,6 +3,7 @@ import { Fingerprint } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Field, InputError } from '@/components/field';
+import { type SocialProvider, SocialSignIn } from '@/components/social-sign-in';
 import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,13 +16,16 @@ export default function Login({
     canRegister,
     passkeys,
     captchaRequired,
+    socialProviders,
 }: {
     canRegister: boolean;
     passkeys: boolean;
     captchaRequired: boolean;
+    socialProviders: SocialProvider[];
 }) {
     return (
         <AuthLayout title="Sign in" description="Enter your email and password to continue.">
+            <SocialSignIn providers={socialProviders} />
             <Form action="/login" method="post" resetOnError={['password']} className="grid gap-5">
                 {({ errors, processing }) => (
                     <>

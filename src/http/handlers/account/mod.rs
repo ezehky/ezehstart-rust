@@ -1,3 +1,4 @@
+pub mod connected_accounts;
 pub mod consents;
 pub mod currency;
 pub mod data_export;

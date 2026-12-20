@@ -5,6 +5,8 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::models::SocialProvider;
+
 #[model]
 pub struct SiteSetting {
     pub id: u64,
@@ -412,6 +414,10 @@ pub struct Security {
     /// Ask for a Cloudflare Turnstile check on registration, password reset and the newsletter
     /// form, and on sign-in once an address has failed twice. Needs the keys in `.env`.
     pub captcha: bool,
+    /// Offer sign-in with Google, GitHub or Facebook. A provider also needs its keys in `.env`.
+    pub social_sign_in: bool,
+    /// Providers switched off here while their keys stay in `.env`.
+    pub social_providers_off: Vec<SocialProvider>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -636,6 +642,8 @@ impl Default for Security {
             two_factor: false,
             passkeys: true,
             captcha: false,
+            social_sign_in: false,
+            social_providers_off: Vec::new(),
         }
     }
 }

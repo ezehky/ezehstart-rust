@@ -15,7 +15,8 @@ use serde_json::{Value, json};
 use crate::actions::{currencies, ledger, media_folders, notifications};
 use crate::models::{
     ActivityAction, ActivityLog, Currency, Image, NewsletterSubscriber, Notification, NotificationType, Passkey,
-    Policy, SiteConfig, Subscription, SubscriptionPlan, Transaction, User, UserConsent, UserProfile, UserTwoFactor,
+    Policy, SiteConfig, Subscription, SubscriptionPlan, Transaction, User, UserConnectedAccount, UserConsent, UserProfile,
+    UserTwoFactor,
     Video,
 };
 
@@ -129,10 +130,26 @@ async fn security(user: &User) -> laravel::Result<Value> {
         .into_iter()
         .map(|passkey| json!({ "name": passkey.name, "added_at": passkey.created_at, "last_used_at": passkey.last_used_at }))
         .collect();
+    let connected_accounts: Vec<Value> = UserConnectedAccount::query()
+        .filter(UserConnectedAccount::user_id.eq(user.id))
+        .get()
+        .await?
+        .into_iter()
+        .map(|connection| {
+            json!({
+                "provider": connection.provider.label(),
+                "nickname": connection.nickname,
+                "email": connection.email,
+                "connected_at": connection.created_at,
+                "last_used_at": connection.last_used_at,
+            })
+        })
+        .collect();
 
     Ok(json!({
         "two_factor_enabled": two_factor.as_ref().is_some_and(UserTwoFactor::is_confirmed),
         "passkeys": passkeys,
+        "connected_accounts": connected_accounts,
     }))
 }
 

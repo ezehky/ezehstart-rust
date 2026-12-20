@@ -26,6 +26,7 @@ pub mod passwords;
 pub mod payments;
 pub mod policies;
 pub mod refunds;
+pub mod social_accounts;
 pub mod rich_text;
 pub mod subscription_plans;
 pub mod subscriptions;

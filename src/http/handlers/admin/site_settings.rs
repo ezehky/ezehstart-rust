@@ -3,10 +3,10 @@ use laravel::prelude::*;
 
 use laravel::validation::invalid;
 
-use crate::actions::captcha;
+use crate::actions::{captcha, social_accounts};
 use crate::models::{
-    Accounts, ActivityAction, ActivityLog, EmailSettings, General, Newsletter, Security, Site, SiteConfig, Uploads,
-    User,
+    Accounts, ActivityAction, ActivityLog, EmailSettings, General, Newsletter, Security, Site, SiteConfig, SocialProvider,
+    Uploads, User,
 };
 
 #[laravel::input]
@@ -37,6 +37,11 @@ pub struct SiteSettingsForm {
     passkeys: bool,
     #[serde(default)]
     captcha: bool,
+    #[serde(default)]
+    social_sign_in: bool,
+    /// The slugs of the providers left on.
+    #[serde(default)]
+    social_providers: Vec<String>,
     #[serde(default)]
     verification: bool,
     #[serde(default)]
@@ -86,7 +91,15 @@ pub async fn edit() -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "admin/SiteSettings",
-        props! { config, captchaConfigured => captcha::is_configured() },
+        props! {
+            config,
+            captchaConfigured => captcha::is_configured(),
+            socialProviders => SocialProvider::ALL.map(|provider| serde_json::json!({
+                "slug": provider.slug(),
+                "label": provider.label(),
+                "configured": social_accounts::is_configured(provider),
+            })),
+        },
     ))
 }
 
@@ -125,6 +138,11 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             two_factor: form.two_factor,
             passkeys: form.passkeys,
             captcha: form.captcha,
+            social_sign_in: form.social_sign_in,
+            social_providers_off: SocialProvider::ALL
+                .into_iter()
+                .filter(|provider| !form.social_providers.iter().any(|slug| slug == provider.slug()))
+                .collect(),
         },
         email: EmailSettings {
             verification: form.verification,

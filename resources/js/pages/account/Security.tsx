@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
 import { Field, InputError } from '@/components/field';
+import { ProviderIcon } from '@/components/social-sign-in';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -31,12 +32,26 @@ interface TwoFactor {
     recoveryCodes: string[] | null;
 }
 
+interface ConnectedAccount {
+    slug: string;
+    label: string;
+    connection: { nickname: string | null; email: string | null; created_at: string } | null;
+}
+
 interface Passkeys {
     available: boolean;
     keys: { id: number; name: string; created_at: string; last_used_at: string | null }[];
 }
 
-export default function Security({ twoFactor, passkeys }: { twoFactor: TwoFactor; passkeys: Passkeys }) {
+export default function Security({
+    twoFactor,
+    passkeys,
+    connectedAccounts,
+}: {
+    twoFactor: TwoFactor;
+    passkeys: Passkeys;
+    connectedAccounts: ConnectedAccount[] | null;
+}) {
     const prefix = useWorkspacePrefix();
 
     return (
@@ -149,6 +164,9 @@ export default function Security({ twoFactor, passkeys }: { twoFactor: TwoFactor
             </Card>
             {twoFactor.available && <TwoFactorCard twoFactor={twoFactor} prefix={prefix} />}
             {(passkeys.available || passkeys.keys.length > 0) && <PasskeysCard passkeys={passkeys} prefix={prefix} />}
+            {connectedAccounts && connectedAccounts.length > 0 && (
+                <ConnectedAccountsCard accounts={connectedAccounts} prefix={prefix} />
+            )}
         </WorkspaceLayout>
     );
 }
@@ -335,6 +353,54 @@ function DisableTwoFactor({ prefix }: { prefix: string }) {
                 </Form>
             </DialogContent>
         </Dialog>
+    );
+}
+
+function ConnectedAccountsCard({ accounts, prefix }: { accounts: ConnectedAccount[]; prefix: string }) {
+    return (
+        <Card className="max-w-2xl">
+            <CardHeader>
+                <CardTitle>Connected accounts</CardTitle>
+                <CardDescription>
+                    Sign in with one of these instead of your password. Your email address always works for a password
+                    reset, so disconnecting one never locks you out.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <ul className="divide-y rounded-md border">
+                    {accounts.map((account) => (
+                        <li key={account.slug} className="flex items-center gap-3 px-3 py-2.5">
+                            <ProviderIcon slug={account.slug} className="size-5 shrink-0" />
+                            <div className="grid min-w-0 flex-1">
+                                <span className="text-sm font-medium">{account.label}</span>
+                                <span className="truncate text-xs text-muted-foreground">
+                                    {account.connection
+                                        ? `Connected as ${account.connection.email ?? account.connection.nickname ?? 'you'}`
+                                        : 'Not connected'}
+                                </span>
+                            </div>
+                            {account.connection ? (
+                                <ConfirmDialog
+                                    trigger={
+                                        <Button variant="outline" size="sm">
+                                            Disconnect
+                                        </Button>
+                                    }
+                                    title={`Disconnect ${account.label}?`}
+                                    consequence={`You won't be able to sign in with ${account.label} until you connect it again.`}
+                                    confirmLabel="Disconnect"
+                                    href={`${prefix}/security/connected-accounts/${account.slug}`}
+                                />
+                            ) : (
+                                <Button variant="outline" size="sm" asChild>
+                                    <a href={`/auth/${account.slug}/redirect`}>Connect</a>
+                                </Button>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            </CardContent>
+        </Card>
     );
 }
 

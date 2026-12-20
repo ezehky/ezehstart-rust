@@ -118,3 +118,58 @@ pub struct Passkey {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
+
+/// The OAuth providers an account may sign in with. A new one is a case here, its keys in
+/// `.env` (`{NAME}_CLIENT_ID` / `_SECRET`), and, unless the framework ships a driver for it, a
+/// driver registered in `app.rs`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum SocialProvider {
+    Google,
+    Github,
+    Facebook,
+}
+
+impl SocialProvider {
+    pub const ALL: [SocialProvider; 3] = [SocialProvider::Google, SocialProvider::Github, SocialProvider::Facebook];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            SocialProvider::Google => "google",
+            SocialProvider::Github => "github",
+            SocialProvider::Facebook => "facebook",
+        }
+    }
+
+    pub fn from_slug(slug: &str) -> Option<SocialProvider> {
+        Self::ALL.into_iter().find(|provider| provider.slug() == slug)
+    }
+
+    /// The name `laravel::auth::social` knows the driver by, which also prefixes its `.env` keys.
+    pub fn driver_name(self) -> laravel::auth::social::Provider {
+        laravel::auth::social::Provider::new(self.slug())
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SocialProvider::Google => "Google",
+            SocialProvider::Github => "GitHub",
+            SocialProvider::Facebook => "Facebook",
+        }
+    }
+}
+
+/// A provider identity linked to an account, matched by the provider's own id.
+#[model]
+pub struct UserConnectedAccount {
+    pub id: u64,
+    pub user_id: u64,
+    pub provider: SocialProvider,
+    #[serde(skip)]
+    pub provider_id: String,
+    pub nickname: Option<String>,
+    pub email: Option<String>,
+    pub last_used_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}

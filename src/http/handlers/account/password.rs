@@ -5,7 +5,7 @@ use laravel::prelude::*;
 
 use serde_json::json;
 
-use crate::actions::{notifications, passwords, two_factor};
+use crate::actions::{notifications, passwords, social_accounts, two_factor};
 use crate::models::{ActivityAction, ActivityLog, Passkey, SiteConfig, User, UserTwoFactor};
 
 #[laravel::input]
@@ -45,9 +45,15 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
         "keys": user.passkeys().latest(Passkey::created_at).get().await?,
     });
 
+    // Members only: an administrator never signs in through a provider...
+    let connected_accounts = match user.is_admin() {
+        true => serde_json::Value::Null,
+        false => social_accounts::connections(&user, &config).await?,
+    };
+
     Ok(inertia::render(
         "account/Security",
-        props! { twoFactor => two_factor, passkeys },
+        props! { twoFactor => two_factor, passkeys, connectedAccounts => connected_accounts },
     ))
 }
 
