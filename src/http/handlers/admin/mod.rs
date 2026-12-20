@@ -32,6 +32,7 @@ pub mod member_videos;
 pub mod members;
 pub mod newsletter;
 pub mod newsletter_memberships;
+pub mod notification_types;
 pub mod payment_fees;
 pub mod payments;
 pub mod policies;

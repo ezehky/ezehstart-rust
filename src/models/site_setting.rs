@@ -436,6 +436,9 @@ pub struct Accounts {
     pub anonymize_after_deletion: bool,
     pub inactivity_reminder: bool,
     pub inactivity_reminder_days: u32,
+    /// Whether members may download a copy of what the site holds about them. Off closes the
+    /// route, not just the page.
+    pub data_export: bool,
 }
 
 /// The media libraries: how much a member may hold, and what happens to a photo on the way in.
@@ -653,6 +656,7 @@ impl Default for Accounts {
             anonymize_after_deletion: true,
             inactivity_reminder: true,
             inactivity_reminder_days: 30,
+            data_export: true,
         }
     }
 }

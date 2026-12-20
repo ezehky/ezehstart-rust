@@ -5,7 +5,7 @@ use laravel::prelude::*;
 
 use serde_json::json;
 
-use crate::actions::{passwords, two_factor};
+use crate::actions::{notifications, passwords, two_factor};
 use crate::models::{ActivityAction, ActivityLog, Passkey, SiteConfig, User, UserTwoFactor};
 
 #[laravel::input]
@@ -68,6 +68,7 @@ pub async fn update(
         .from(&request)
         .save()
         .await?;
+    notifications::security_alert(&user, "Your password was changed.").await;
 
     Ok(Redirect::back().with("status", "Password updated. Your other sessions have been signed out."))
 }

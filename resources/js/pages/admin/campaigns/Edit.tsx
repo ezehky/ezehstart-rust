@@ -25,7 +25,7 @@ import { Textarea } from '@/components/ui/textarea';
 import WorkspaceLayout from '@/layouts/workspace-layout';
 import { covers, type SharedProps } from '@/types';
 
-type Audience = 'newsletter' | 'members' | 'specific';
+type Audience = 'newsletter' | 'members' | 'notification_type' | 'specific';
 
 interface Campaign {
     id: number | null;
@@ -41,6 +41,7 @@ interface Campaign {
     email_template_id: number | null;
     audience: Audience;
     recipient_emails: string;
+    notification_type_id: number | null;
     recurrence: string;
     recurrence_ends_at: string | null;
     status: string;
@@ -65,6 +66,7 @@ export default function CampaignEdit({
     senders,
     customDomain,
     audiences,
+    notificationTypes,
     recurrences,
     editor,
 }: {
@@ -72,6 +74,7 @@ export default function CampaignEdit({
     senders: { email: string; name: string }[];
     customDomain: string | null;
     audiences: { value: Audience; label: string }[];
+    notificationTypes: { id: number; title: string }[];
     recurrences: { value: string; label: string }[];
     editor: EditorProps;
 }) {
@@ -90,6 +93,7 @@ export default function CampaignEdit({
         email_template_id: campaign.email_template_id,
         audience: campaign.audience,
         recipient_emails: campaign.recipient_emails,
+        notification_type_id: campaign.notification_type_id,
         recurrence: campaign.recurrence,
         recurrence_ends_at: toLocalInput(campaign.recurrence_ends_at),
     });
@@ -301,6 +305,32 @@ export default function CampaignEdit({
                                     </option>
                                 ))}
                             </select>
+                            {form.data.audience === 'notification_type' && (
+                                <div className="grid gap-1.5">
+                                    <select
+                                        aria-label="Notification type"
+                                        className={selectClass}
+                                        value={form.data.notification_type_id ?? ''}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'notification_type_id',
+                                                e.target.value ? Number(e.target.value) : null,
+                                            )
+                                        }
+                                    >
+                                        <option value="">Pick a type…</option>
+                                        {notificationTypes.map((type) => (
+                                            <option key={type.id} value={type.id}>
+                                                {type.title}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <InputError message={form.errors.notification_type_id} />
+                                    <p className="text-xs text-muted-foreground">
+                                        Active members who have this type switched on under Notifications.
+                                    </p>
+                                </div>
+                            )}
                             {form.data.audience === 'specific' && (
                                 <div className="grid gap-1.5">
                                     <Textarea

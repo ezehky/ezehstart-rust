@@ -26,8 +26,10 @@ export function ConfirmDialog({
     method = 'delete',
     data,
     onSuccess,
+    open: controlledOpen,
+    onOpenChange,
 }: {
-    trigger: ReactNode;
+    trigger?: ReactNode;
     title: string;
     consequence: ReactNode;
     confirmLabel?: string;
@@ -35,8 +37,13 @@ export function ConfirmDialog({
     method?: 'delete' | 'post' | 'put';
     data?: Record<string, string | number | (string | number)[]>;
     onSuccess?: () => void;
+    /** For a dialog opened from somewhere that unmounts, such as a menu item. */
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
 }) {
-    const [open, setOpen] = useState(false);
+    const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+    const open = controlledOpen ?? uncontrolledOpen;
+    const setOpen = onOpenChange ?? setUncontrolledOpen;
     const [processing, setProcessing] = useState(false);
 
     function confirm() {
@@ -55,7 +62,7 @@ export function ConfirmDialog({
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>{trigger}</DialogTrigger>
+            {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>

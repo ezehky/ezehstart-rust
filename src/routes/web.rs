@@ -79,6 +79,7 @@ pub fn routes(route: &mut Router) {
             route.get("/transactions", member::transactions::index);
             route.get("/transactions/export", member::transactions::export);
             route.get("/subscriptions", member::subscriptions::index);
+            route.get("/notification-preferences", account::notification_preferences::edit);
             account_routes(route);
 
             route.middleware(not_impersonating).group(|route| {
@@ -109,6 +110,10 @@ pub fn routes(route: &mut Router) {
                     "/subscription/cancellation",
                     member::subscription_cancellations::destroy,
                 );
+                route.put("/notification-preferences", account::notification_preferences::update);
+                // A support session looks at what a member sees; it never walks off with a copy...
+                route.get("/data-export", account::data_export::show);
+                route.get("/data-export/file", account::data_export_file::show);
                 route.get("/delete-account", account::deletion::edit);
                 route.post("/delete-account", account::deletion::store);
                 route.delete("/delete-account", account::deletion::destroy);
@@ -140,6 +145,12 @@ fn account_routes(route: &mut Router) {
         route.post("/security/passkeys", account::passkeys::store);
         route.delete("/security/passkeys/{passkey}", account::passkeys::destroy);
         route.put("/currency", account::currency::update);
+        route.put("/notifications", account::notifications::update);
+        route.delete("/notifications", account::notifications::destroy);
+        route.post(
+            "/notifications/{notification}/read",
+            account::notification_reads::store,
+        );
     });
 }
 
@@ -615,6 +626,25 @@ fn admin_routes(route: &mut Router) {
     route
         .delete("/email-sections/{email_section}", admin::email_sections::destroy)
         .middleware(gate("marketing.templates", Full));
+
+    route
+        .get("/notification-types", admin::notification_types::index)
+        .middleware(gate("config.notification-types", View));
+    route
+        .post("/notification-types", admin::notification_types::store)
+        .middleware(gate("config.notification-types", Create));
+    route
+        .put(
+            "/notification-types/{notification_type}",
+            admin::notification_types::update,
+        )
+        .middleware(gate("config.notification-types", Modify));
+    route
+        .delete(
+            "/notification-types/{notification_type}",
+            admin::notification_types::destroy,
+        )
+        .middleware(gate("config.notification-types", Full));
 
     route
         .get("/brand-colour", admin::brand_colour::edit)

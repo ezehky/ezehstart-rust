@@ -40,6 +40,31 @@ export interface Role {
     users_count?: number;
 }
 
+export interface NotificationEntry {
+    id: number;
+    label: string;
+    icon: string;
+    tone: 'green' | 'red' | 'amber' | 'blue' | 'neutral';
+    message: string;
+    url: string | null;
+    read: boolean;
+    created_at: string;
+}
+
+/** A queue an administrator's gates reach, which stays until its records are dealt with. */
+export interface WaitingQueue {
+    key: string;
+    label: string;
+    message: string;
+    href: string;
+    since: string | null;
+}
+
+export interface NotificationFeed {
+    entries: NotificationEntry[];
+    waiting: WaitingQueue[];
+}
+
 /** The public popup: the latest live announcement, or the plain newsletter sign-up. */
 export interface Popup {
     key: string;
@@ -61,12 +86,15 @@ export interface SharedProps {
     status: string | null;
     impersonating: { minutesRemaining: number } | null;
     accountDeletion: boolean;
+    dataExport: boolean;
     outstandingPolicies: { title: string; href: string; version: string }[];
     legalPages: { label: string; href: string }[];
     analytics: string | null;
     cookieBanner: { consent: boolean } | null;
     footerNewsletter: boolean;
     popup: Popup | null;
+    notifications: { unread: number; waiting: number } | null;
+    notificationFeed?: NotificationFeed | null;
     [key: string]: unknown;
 }
 

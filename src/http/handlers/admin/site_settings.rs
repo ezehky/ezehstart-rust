@@ -52,6 +52,8 @@ pub struct SiteSettingsForm {
     anonymize_after_deletion: bool,
     #[serde(default)]
     inactivity_reminder: bool,
+    #[serde(default)]
+    data_export: bool,
     #[validate(required, between(1, 365))]
     inactivity_reminder_days: u32,
     #[serde(default)]
@@ -131,6 +133,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             anonymize_after_deletion: form.anonymize_after_deletion,
             inactivity_reminder: form.inactivity_reminder,
             inactivity_reminder_days: form.inactivity_reminder_days,
+            data_export: form.data_export,
         },
         site,
         uploads: Uploads {

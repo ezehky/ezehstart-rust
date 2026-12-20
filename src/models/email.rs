@@ -486,16 +486,19 @@ pub enum CampaignAudience {
     Members,
     /// The addresses typed into the campaign.
     Specific,
+    /// The members a notification type currently reaches.
+    NotificationType,
 }
 
 impl CampaignAudience {
-    pub const ALL: [CampaignAudience; 3] = [Self::Newsletter, Self::Members, Self::Specific];
+    pub const ALL: [CampaignAudience; 4] = [Self::Newsletter, Self::Members, Self::NotificationType, Self::Specific];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Newsletter => "Newsletter subscribers",
             Self::Members => "All members",
             Self::Specific => "Specific addresses",
+            Self::NotificationType => "Members subscribed to a notification type",
         }
     }
 }
@@ -594,6 +597,7 @@ pub struct EmailCampaign {
     #[default]
     pub audience: CampaignAudience,
     pub recipient_emails: Option<Json<Vec<String>>>,
+    pub notification_type_id: Option<u64>,
     pub estimated_recipients: Option<u64>,
     #[default]
     pub status: CampaignStatus,

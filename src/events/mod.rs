@@ -1,10 +1,5 @@
 use laravel::event::Event;
 
-#[derive(Event)]
-pub struct ExampleEvent {
-    pub id: u64,
-}
-
 /// Domain events a project listens for to fulfil what was paid for, without the kit knowing
 /// what an order is. Each carries the transaction's id; load it for the rest.
 #[derive(Event)]

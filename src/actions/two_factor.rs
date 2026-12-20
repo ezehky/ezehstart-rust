@@ -9,6 +9,7 @@ use qrcode::QrCode;
 use qrcode::render::svg;
 use totp_rs::{Builder, Secret, Totp};
 
+use crate::actions::notifications;
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, User, UserTwoFactor};
 
 const RECOVERY_CODE_COUNT: usize = 8;
@@ -93,12 +94,14 @@ pub async fn confirm(user: &User, code: &str, request: &Request) -> laravel::Res
         request,
     )
     .await?;
+    notifications::security_alert(user, "Two-factor authentication was turned on.").await;
 
     Ok(Some(codes))
 }
 
 pub async fn disable(user: &User, request: &Request) -> laravel::Result<()> {
     user.two_factor().delete().await?;
+    notifications::security_alert(user, "Two-factor authentication was turned off.").await;
 
     log(
         ActivityAction::TwoFactorDisable,

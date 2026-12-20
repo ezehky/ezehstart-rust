@@ -2,7 +2,9 @@ use laravel::db::seeder;
 use laravel::model::create;
 
 use crate::actions::{blog, currencies};
-use crate::models::{Currency, GateAccess, GateMap, RATE_SCALE, Role, User, UserType, full_gates};
+use crate::models::{
+    Currency, GateAccess, GateMap, NotificationKind, NotificationType, RATE_SCALE, Role, User, UserType, full_gates,
+};
 
 /// The roles and the first administrator. Matches on natural keys, so running it again
 /// refreshes rather than doubles.
@@ -61,6 +63,21 @@ pub async fn database() -> laravel::Result<()> {
             })
             .await?;
         }
+    }
+
+    // Created once by slug: a title, order or switch an administrator changed stays changed...
+    for (order, kind) in NotificationKind::ALL.into_iter().enumerate() {
+        NotificationType::first_or_create(
+            NotificationType::slug.eq(kind.slug()),
+            create!(NotificationType {
+                slug: kind.slug(),
+                title: kind.title(),
+                description: kind.description(),
+                flow_order: order as u32,
+                ..
+            }),
+        )
+        .await?;
     }
 
     // Change these credentials before this becomes a real project...

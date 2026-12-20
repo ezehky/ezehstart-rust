@@ -2,6 +2,9 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
     Archive,
+    Bell,
+    BellRing,
+    Download,
     Cloud,
     CreditCard,
     Layers,
@@ -40,6 +43,7 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
+import { NotificationBell } from '@/components/notification-bell';
 import { StatusBanner } from '@/components/status-banner';
 import { Button } from '@/components/ui/button';
 import {
@@ -91,6 +95,12 @@ const adminNavigation: NavItem[] = [
     { title: 'Currencies', href: '/app-splash/currencies', icon: Coins, gate: 'config.currencies' },
     { title: 'File storage', href: '/app-splash/file-storage', icon: Cloud, gate: 'config.file-storage' },
     { title: 'Email settings', href: '/app-splash/email-delivery', icon: Send, gate: 'config.email-settings' },
+    {
+        title: 'Notification types',
+        href: '/app-splash/notification-types',
+        icon: BellRing,
+        gate: 'config.notification-types',
+    },
     { title: 'Branding', href: '/app-splash/branding', icon: Palette, gate: 'config.site' },
     { title: 'Brand colour', href: '/app-splash/brand-colour', icon: Paintbrush, gate: 'config.brand-colour' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
@@ -104,6 +114,7 @@ const memberNavigation: NavItem[] = [
     { title: 'Video library', href: '/app/videos', icon: Video },
     { title: 'Profile', href: '/app/profile', icon: UserIcon },
     { title: 'Security', href: '/app/security', icon: KeyRound },
+    { title: 'Notifications', href: '/app/notification-preferences', icon: Bell },
 ];
 
 /** The sidebar lists what this account's gates reach. Hiding is a courtesy; each route checks again. */
@@ -119,14 +130,19 @@ export function useWorkspacePrefix() {
 }
 
 export default function WorkspaceLayout({ title, children }: { title: string; children: ReactNode }) {
-    const { auth, name, impersonating, accountDeletion, outstandingPolicies } = usePage<SharedProps>().props;
+    const { auth, name, impersonating, accountDeletion, dataExport, outstandingPolicies } =
+        usePage<SharedProps>().props;
     const { url } = usePage();
     const [open, setOpen] = useState(false);
     const prefix = useWorkspacePrefix();
     const isAdmin = auth.user?.user_type === 'admin';
-    const memberItems = accountDeletion
-        ? [...memberNavigation, { title: 'Delete account', href: '/app/delete-account', icon: Trash2 }]
-        : memberNavigation;
+    const memberItems = [
+        ...memberNavigation,
+        ...(dataExport && !impersonating
+            ? [{ title: 'Download my data', href: '/app/data-export', icon: Download }]
+            : []),
+        ...(accountDeletion ? [{ title: 'Delete account', href: '/app/delete-account', icon: Trash2 }] : []),
+    ];
     const items = visible(isAdmin ? adminNavigation : memberItems, auth.gates);
 
     const isCurrent = (href: string) => (href === prefix ? url === href || url === `${href}/` : url.startsWith(href));
@@ -146,6 +162,9 @@ export default function WorkspaceLayout({ title, children }: { title: string; ch
                         {name}
                     </Link>
                     {isAdmin && <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">Admin</span>}
+                    <div className="ml-auto hidden md:block">
+                        <NotificationBell />
+                    </div>
                 </div>
 
                 <nav className="flex flex-1 flex-col gap-1 p-3">
@@ -204,6 +223,9 @@ export default function WorkspaceLayout({ title, children }: { title: string; ch
                         <Menu />
                     </Button>
                     <span className="font-medium">{title}</span>
+                    <div className="ml-auto">
+                        <NotificationBell />
+                    </div>
                 </header>
 
                 {impersonating && (

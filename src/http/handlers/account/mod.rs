@@ -1,7 +1,12 @@
 pub mod consents;
 pub mod currency;
+pub mod data_export;
+pub mod data_export_file;
 pub mod deletion;
 pub mod deletion_link;
+pub mod notification_preferences;
+pub mod notification_reads;
+pub mod notifications;
 pub mod other_sessions;
 pub mod passkey_challenges;
 pub mod passkeys;

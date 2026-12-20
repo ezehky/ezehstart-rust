@@ -2,6 +2,7 @@ use laravel::hash::{self, Password};
 use laravel::model::{create, update};
 use laravel::validation::invalid;
 
+use crate::actions::notifications;
 use crate::models::{PasswordHistory, SiteConfig, User};
 
 /// Refuse a password this account is using now or has used within the configured depth.
@@ -65,6 +66,7 @@ pub async fn reset(user: &mut User, password: &Password) -> laravel::Result<()> 
     remember_current(user).await?;
 
     update!(user { password }).await?;
+    notifications::security_alert(user, "Your password was reset with an emailed code.").await;
 
     Ok(())
 }

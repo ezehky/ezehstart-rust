@@ -34,6 +34,7 @@ interface SiteConfig {
         anonymize_after_deletion: boolean;
         inactivity_reminder: boolean;
         inactivity_reminder_days: number;
+        data_export: boolean;
     };
     site: { cookie_banner: boolean; measurement_id: string };
     uploads: {
@@ -284,6 +285,12 @@ export default function SiteSettings({ config }: { config: SiteConfig }) {
                                     name="anonymize_after_deletion"
                                     label="Keep an anonymized record when an account has history"
                                     defaultChecked={config.accounts.anonymize_after_deletion}
+                                    disabled={readOnly}
+                                />
+                                <Switch
+                                    name="data_export"
+                                    label="Let members download a copy of their data"
+                                    defaultChecked={config.accounts.data_export}
                                     disabled={readOnly}
                                 />
                                 <Switch

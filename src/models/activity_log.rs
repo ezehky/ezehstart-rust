@@ -97,6 +97,10 @@ pub enum ActivityAction {
     EmailSectionCreate,
     EmailSectionUpdate,
     EmailSectionDelete,
+    NotificationTypeCreate,
+    NotificationTypeUpdate,
+    NotificationTypeDelete,
+    DataExport,
 }
 
 /// The audit trail: who did what, from where, and what it changed from.

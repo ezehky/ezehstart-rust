@@ -2,8 +2,8 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::actions::{brand_colour, currencies, impersonation, policies};
-use crate::models::{Announcement, PolicyType, SiteConfig, User};
+use crate::actions::{admin_queue, brand_colour, currencies, impersonation, notifications, policies};
+use crate::models::{Announcement, GateMap, Notification, PolicyType, SiteConfig, User};
 
 pub struct HandleInertiaRequests;
 
@@ -56,6 +56,20 @@ impl inertia::Middleware for HandleInertiaRequests {
             false => None,
         };
 
+        // The badge rides on every workspace page; the entries load only when the bell opens...
+        let bell = match (&user, public) {
+            (Some(user), false) => Some(json!({
+                "unread": notifications::unread_count(user).await?,
+                "waiting": match user.is_admin() {
+                    true => admin_queue::pending_for(&gates).await?.len(),
+                    false => 0,
+                },
+            })),
+            _ => None,
+        };
+        let feed_user = user.clone().filter(|_| !public);
+        let feed_gates = gates.clone();
+
         // Read by the root view, which only renders on a full page load; generated from a
         // normalised hex, so it holds nothing a visitor typed.
         laravel::view::share("brand_styles", brand_colour::styles(&config.brand));
@@ -70,11 +84,14 @@ impl inertia::Middleware for HandleInertiaRequests {
             status => session.and_then(|session| session.get::<String>("status")),
             impersonating,
             accountDeletion => config.accounts.deletion,
+            dataExport => config.accounts.data_export,
             outstandingPolicies => outstanding_policies,
             analytics,
             cookieBanner => cookie_banner,
             footerNewsletter => footer_newsletter,
             popup,
+            notifications => bell,
+            notificationFeed => inertia::optional(async move || notification_feed(feed_user, feed_gates).await),
             legalPages => PolicyType::ALL
                 .map(|policy_type| json!({ "label": policy_type.default_title(), "href": policy_type.path() })),
         })
@@ -123,4 +140,19 @@ async fn popup(config: &SiteConfig) -> laravel::Result<Option<serde_json::Value>
         "newsletter": shows_newsletter,
         "layout": announcement.layout,
     })))
+}
+
+/// What the open bell lists: this account's latest entries and, for an administrator, the
+/// queues their gates reach, which stay until the records behind them are dealt with.
+async fn notification_feed(user: Option<User>, gates: GateMap) -> laravel::Result<Option<serde_json::Value>> {
+    let Some(user) = user else {
+        return Ok(None);
+    };
+    let entries: Vec<_> = notifications::recent(&user).await?.iter().map(Notification::entry).collect();
+    let waiting = match user.is_admin() {
+        true => admin_queue::pending_for(&gates).await?,
+        false => Vec::new(),
+    };
+
+    Ok(Some(json!({ "entries": entries, "waiting": waiting })))
 }

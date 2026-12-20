@@ -16,6 +16,7 @@ use webauthn_rs::prelude::{
     RegisterPublicKeyCredential, Url, Uuid, Webauthn, WebauthnBuilder,
 };
 
+use crate::actions::notifications;
 use crate::models::{ActivityAction, ActivityLog, Passkey, SiteConfig, User};
 
 const REGISTRATION_KEY: &str = "passkeys.registration";
@@ -108,6 +109,7 @@ pub async fn register(
     .from(request)
     .save()
     .await?;
+    notifications::security_alert(user, &format!("The passkey \"{}\" was added.", passkey.name)).await;
 
     Ok(Some(passkey))
 }
@@ -185,6 +187,7 @@ pub async fn delete(user: &User, passkey: Passkey, request: &Request) -> laravel
     .from(request)
     .save()
     .await?;
+    notifications::security_alert(user, &format!("The passkey \"{name}\" was removed.")).await;
 
     Ok(true)
 }

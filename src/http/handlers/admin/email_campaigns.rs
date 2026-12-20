@@ -11,7 +11,7 @@ use crate::actions::{email_content, email_templates};
 use crate::http::handlers::admin::email_editor;
 use crate::models::{
     CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignRecipient, EmailContent, EmailDesign, EmailSection,
-    EmailTemplate, RecipientStatus, Recurrence, SiteConfig, User,
+    EmailTemplate, NotificationType, RecipientStatus, Recurrence, SiteConfig, User,
 };
 use crate::tables::{Column, Table, TableState};
 
@@ -74,6 +74,8 @@ pub struct CampaignForm {
     audience: CampaignAudience,
     #[validate(max_length(50000))]
     recipient_emails: Option<String>,
+    #[validate(exists(NotificationType::id))]
+    notification_type_id: Option<u64>,
     #[serde(default)]
     recurrence: Recurrence,
     recurrence_ends_at: Option<Timestamp>,
@@ -110,6 +112,7 @@ impl CampaignForm {
                 footer_section_id: self.footer_section_id,
                 audience: self.audience,
                 recipient_emails,
+                notification_type_id: self.notification_type_id,
                 recurrence: self.recurrence,
                 recurrence_ends_at: self.recurrence_ends_at,
             },
@@ -188,6 +191,7 @@ pub async fn create(Query(start): Query<Start>) -> laravel::Result<Page> {
         "email_template_id": template.as_ref().map(|template| template.id),
         "audience": CampaignAudience::Newsletter,
         "recipient_emails": "",
+        "notification_type_id": null,
         "recurrence": Recurrence::None,
         "recurrence_ends_at": null,
         "status": CampaignStatus::Draft,
@@ -296,6 +300,7 @@ pub async fn edit(campaign: EmailCampaign) -> laravel::Result<Response> {
         "email_template_id": campaign.email_template_id,
         "audience": campaign.audience,
         "recipient_emails": campaign.emails().join("\n"),
+        "notification_type_id": campaign.notification_type_id,
         "recurrence": campaign.recurrence,
         "recurrence_ends_at": campaign.recurrence_ends_at,
         "status": campaign.status,
@@ -342,6 +347,11 @@ async fn editor(campaign: Value, content: &EmailContent, config: &SiteConfig) ->
             senders,
             customDomain => crate::actions::mail_delivery::custom_domain(&config.mail.custom.from),
             audiences => CampaignAudience::ALL.map(|audience| json!({ "value": audience, "label": audience.label() })),
+            notificationTypes => NotificationType::offered()
+                .await?
+                .into_iter()
+                .map(|notification_type| json!({ "id": notification_type.id, "title": notification_type.title }))
+                .collect::<Vec<_>>(),
             recurrences => Recurrence::ALL.map(|recurrence| json!({ "value": recurrence, "label": recurrence.label() })),
             editor => email_editor::props(&[content]).await?,
         },

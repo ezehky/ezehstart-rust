@@ -8,7 +8,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{
-    ActivityLog, GateAccess, GateMap, Image, Passkey, PasswordHistory, Role, Transaction, UserConsent,
+    ActivityLog, GateAccess, GateMap, Image, NotificationPreference, Passkey, PasswordHistory, Role, Transaction, UserConsent,
     UserDeletionReminder, UserProfile, UserTwoFactor, Video,
 };
 
@@ -126,6 +126,8 @@ pub struct User {
     pub videos: HasMany<Video>,
     #[has_many]
     pub transactions: HasMany<Transaction>,
+    #[has_many]
+    pub notification_preferences: HasMany<NotificationPreference>,
 }
 
 impl User {

@@ -17,11 +17,11 @@ use laravel::time::Timestamp;
 use laravel::validation::invalid;
 
 use crate::actions::email_render::{self, Email, Reader, Resources, Variables};
-use crate::actions::{email_content, email_templates, image_library, mail_delivery, newsletter};
+use crate::actions::{email_content, email_templates, image_library, mail_delivery, newsletter, notifications};
 use crate::mail::CampaignMail;
 use crate::models::{
     ActivityAction, ActivityLog, CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignRecipient, EmailContent,
-    EmailDesign, EmailSection, NewsletterSubscriber, RecipientStatus, Recurrence, SiteConfig, User, UserStatus,
+    EmailDesign, EmailSection, NewsletterSubscriber, NotificationType, RecipientStatus, Recurrence, SiteConfig, User, UserStatus,
     UserType,
 };
 
@@ -108,6 +108,21 @@ pub async fn audience(campaign: &EmailCampaign) -> laravel::Result<Vec<(String, 
                 add(member.email, Some(member.id));
             }
         }
+        CampaignAudience::NotificationType => {
+            let notification_type = match campaign.notification_type_id {
+                Some(id) => NotificationType::find(id).await?,
+                None => None,
+            };
+            if let Some(notification_type) = notification_type {
+                for member in notifications::subscribers(&notification_type)
+                    .order_by(User::id)
+                    .get()
+                    .await?
+                {
+                    add(member.email, Some(member.id));
+                }
+            }
+        }
         CampaignAudience::Specific => {
             let emails = valid_emails(&campaign.emails());
             let members: Vec<User> = match emails.is_empty() {
@@ -140,6 +155,7 @@ pub struct Draft {
     pub footer_section_id: Option<u64>,
     pub audience: CampaignAudience,
     pub recipient_emails: Vec<String>,
+    pub notification_type_id: Option<u64>,
     pub recurrence: Recurrence,
     pub recurrence_ends_at: Option<Timestamp>,
 }
@@ -153,6 +169,7 @@ fn snapshot(campaign: &EmailCampaign) -> serde_json::Value {
         "reply_to": campaign.reply_to,
         "audience": campaign.audience,
         "recipient_emails": campaign.emails().len(),
+        "notification_type_id": campaign.notification_type_id,
         "footer_section_id": campaign.footer_section_id,
         "recurrence": campaign.recurrence,
         "recurrence_ends_at": campaign.recurrence_ends_at,
@@ -183,8 +200,16 @@ pub async fn save(
         }
     }
 
+    if draft.audience == CampaignAudience::NotificationType && draft.notification_type_id.is_none() {
+        invalid!(notification_type_id => "Pick the notification type whose members get this.");
+    }
+
     let recipient_emails = match draft.audience {
         CampaignAudience::Specific => Some(Json(valid_emails(&draft.recipient_emails))),
+        _ => None,
+    };
+    let notification_type_id = match draft.audience {
+        CampaignAudience::NotificationType => draft.notification_type_id,
         _ => None,
     };
     let recurrence_ends_at = match draft.recurrence {
@@ -208,6 +233,7 @@ pub async fn save(
                 design: Json(draft.design),
                 audience: draft.audience,
                 recipient_emails,
+                notification_type_id,
                 recurrence: draft.recurrence,
                 recurrence_ends_at,
             })
@@ -249,6 +275,7 @@ pub async fn save(
                 design: Json(draft.design),
                 audience: draft.audience,
                 recipient_emails,
+                notification_type_id,
                 recurrence: draft.recurrence,
                 recurrence_ends_at,
             })
@@ -364,6 +391,7 @@ pub async fn duplicate(admin: &User, campaign: &EmailCampaign, request: &Request
         design: campaign.design.clone(),
         audience: campaign.audience,
         recipient_emails: campaign.recipient_emails.clone(),
+        notification_type_id: campaign.notification_type_id,
     })
     .await?;
 
@@ -731,6 +759,7 @@ pub async fn next_occurrence(campaign: &EmailCampaign) -> laravel::Result<Option
         design: campaign.design.clone(),
         audience: campaign.audience,
         recipient_emails: campaign.recipient_emails.clone(),
+        notification_type_id: campaign.notification_type_id,
         status: CampaignStatus::Scheduled,
         scheduled_at: Some(at),
         recurrence: campaign.recurrence,

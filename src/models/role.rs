@@ -47,6 +47,7 @@ pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("config.file-storage", "File storage"),
     ("config.currencies", "Currencies"),
     ("config.email-settings", "Email settings"),
+    ("config.notification-types", "Notification types"),
     ("users.admins", "Administrators"),
     ("users.members", "Members"),
     ("users.roles", "Roles"),
