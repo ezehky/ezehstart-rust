@@ -125,6 +125,15 @@ export default function Index({
                                                                         Edit
                                                                     </Link>
                                                                 </Button>
+                                                                <Button asChild size="sm" variant="ghost">
+                                                                    <a
+                                                                        href={`/app-splash/policies/${policy.id}/preview`}
+                                                                        target="_blank"
+                                                                        rel="noreferrer"
+                                                                    >
+                                                                        Preview
+                                                                    </a>
+                                                                </Button>
                                                                 <PublishDialog
                                                                     policy={policy}
                                                                     memberCount={memberCount}

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 import { PostCard } from '@/components/post-card';
+import { PreviewBanner } from '@/components/site-sections';
 import SiteLayout from '@/layouts/site-layout';
 import { postDate, type BlogCategory, type BlogTag, type PostCard as Card } from '@/types';
 
@@ -16,9 +17,10 @@ interface Post {
     tags: BlogTag[];
 }
 
-export default function Show({ post, related }: { post: Post; related: Card[] }) {
+export default function Show({ post, related, preview = false }: { post: Post; related: Card[]; preview?: boolean }) {
     return (
         <SiteLayout>
+            {preview && <PreviewBanner what="this post" />}
             <article className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-12 md:px-8">
                 <header className="grid gap-3">
                     {post.categories.length > 0 && (

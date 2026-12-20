@@ -141,6 +141,15 @@ export default function Edit({
                         'Nothing here is public until the status says published and its date has come.'
                     )
                 }
+                actions={
+                    post && (
+                        <Button asChild variant="outline">
+                            <a href={`/app-splash/posts/${post.id}/preview`} target="_blank" rel="noreferrer">
+                                Preview saved version
+                            </a>
+                        </Button>
+                    )
+                }
             />
 
             <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_20rem]">

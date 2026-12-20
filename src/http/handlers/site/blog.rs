@@ -87,14 +87,20 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
 
 /// Bound by slug, so a draft or a scheduled post would be reachable by guessing its address
 /// unless this refuses anything not live.
-pub async fn show(mut post: Post) -> laravel::Result<Page> {
+pub async fn show(post: Post) -> laravel::Result<Page> {
     laravel::abort_unless(post.is_live(), 404)?;
+    blog::record_view(&post).await?;
 
+    page(post, false).await
+}
+
+/// The post as readers see it. A preview is the editor's view of a post not yet live: it
+/// counts no read and says so on the page.
+pub async fn page(mut post: Post, preview: bool) -> laravel::Result<Page> {
     post.load(Post::user).await?;
     post.load(Post::image).await?;
     post.load(Post::categories).await?;
     post.load(Post::tags).await?;
-    blog::record_view(&post).await?;
 
     let config = SiteConfig::load().await?;
     let author = author_name(&post, &config.general.name);
@@ -146,6 +152,7 @@ pub async fn show(mut post: Post) -> laravel::Result<Page> {
                 "tags": post.tags.try_loaded().map(<[Tag]>::to_vec).unwrap_or_default(),
             }),
             related,
+            preview,
         },
     ))
 }

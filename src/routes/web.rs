@@ -265,6 +265,9 @@ fn admin_routes(route: &mut Router) {
         .post("/policies", admin::policies::store)
         .middleware(gate("static.policies", Create));
     route
+        .get("/policies/{policy}/preview", admin::policy_previews::show)
+        .middleware(gate("static.policies", View));
+    route
         .get("/policies/{policy}/edit", admin::policies::edit)
         .middleware(gate("static.policies", Modify));
     route
@@ -398,6 +401,9 @@ fn admin_routes(route: &mut Router) {
     route
         .post("/posts", admin::posts::store)
         .middleware(gate("content.blogs", Create));
+    route
+        .get("/posts/{post}/preview", admin::post_previews::show)
+        .middleware(gate("content.blogs", View));
     route
         .get("/posts/{post}/edit", admin::posts::edit)
         .middleware(gate("content.blogs", Modify));

@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import { PreviewBanner } from '@/components/site-sections';
 import SiteLayout from '@/layouts/site-layout';
 
 interface Section {
@@ -17,13 +18,25 @@ interface Props {
     currentUrl: string;
     sections: Section[];
     related: { label: string; href: string }[];
+    preview?: boolean;
 }
 
-export default function Legal({ title, intro, version, updatedAt, superseded, currentUrl, sections, related }: Props) {
+export default function Legal({
+    title,
+    intro,
+    version,
+    updatedAt,
+    superseded,
+    currentUrl,
+    sections,
+    related,
+    preview = false,
+}: Props) {
     const contents = sections.filter((section) => section.title);
 
     return (
         <SiteLayout>
+            {preview && <PreviewBanner what={`version ${version ?? ''} of this policy`} />}
             <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 md:px-8 lg:grid-cols-[14rem_1fr]">
                 {contents.length > 0 && (
                     <aside className="hidden lg:block">

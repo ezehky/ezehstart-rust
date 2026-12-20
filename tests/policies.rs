@@ -221,3 +221,29 @@ async fn the_policies_screen_needs_its_gate(app: Application) -> laravel::Result
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_draft_is_previewed_on_the_public_page(app: Application) -> laravel::Result<()> {
+    let draft = Policy::factory()
+        .of(PolicyType::Privacy)
+        .version("2.0")
+        .create()
+        .await?;
+    assert_eq!(draft.status, PolicyStatus::Draft);
+
+    app.get(format!("/app-splash/policies/{}/preview", draft.id))
+        .acting_as(&admin_with(GateAccess::View).await?)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("site/Legal")
+        .equals("preview", true)
+        .equals("version", "2.0")
+        .equals("superseded", false);
+    app.get(format!("/app-splash/policies/{}/preview", draft.id))
+        .acting_as(&admin_with(GateAccess::None).await?)
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}

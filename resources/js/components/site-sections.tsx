@@ -1,4 +1,4 @@
-import { ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
+import { ChevronDown, Eye, Mail, MapPin, Phone } from 'lucide-react';
 
 import type { ContactLocation, Faq } from '@/types';
 
@@ -87,5 +87,23 @@ export function ContactLocations({ locations }: { locations: ContactLocation[] }
                 </div>
             </div>
         </section>
+    );
+}
+
+/** Shown over a page rendered for an editor: what readers will see, before they can see it. */
+export function PreviewBanner({ what }: { what: string }) {
+    return (
+        <div
+            role="status"
+            className="sticky top-0 z-40 border-b bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100"
+        >
+            <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-2 text-sm md:px-8">
+                <Eye className="size-4" />
+                Preview of {what}. Readers can&apos;t see this yet, and nothing here is counted.
+                <button type="button" onClick={() => window.history.back()} className="ml-auto font-medium underline">
+                    Back
+                </button>
+            </div>
+        </div>
     );
 }

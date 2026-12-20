@@ -325,3 +325,34 @@ async fn the_blog_gates_guard_each_screen(app: Application) -> laravel::Result<(
 
     Ok(())
 }
+
+#[laravel::test]
+async fn editors_preview_a_post_readers_cannot_reach_yet(app: Application) -> laravel::Result<()> {
+    let author = author().await?;
+    let draft = Post::factory().create().await?;
+    assert!(!draft.is_live());
+
+    app.get(draft.path()).await.assert_not_found();
+
+    let editor = admin_with(&[("content.blogs", GateAccess::View)]).await?;
+    app.get(format!("/app-splash/posts/{}/preview", draft.id))
+        .acting_as(&editor)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("site/blog/Show")
+        .equals("preview", true)
+        .equals("post.title", draft.title.as_str());
+    app.get(format!("/app-splash/posts/{}/preview", draft.id))
+        .acting_as(&author)
+        .await
+        .assert_not_found();
+
+    assert_eq!(
+        Post::find(draft.id).await?.unwrap().views,
+        draft.views,
+        "a preview is not a read"
+    );
+
+    Ok(())
+}
