@@ -347,12 +347,19 @@ pub async fn initialize(vendor: PaymentVendor, checkout: &Checkout<'_>) -> Outco
 }
 
 /// `gateway_id` is the vendor's checkout id, which Stripe, PayPal and Bachs go by; the rest
-/// find the payment by our reference.
-pub async fn verify(vendor: PaymentVendor, reference: &str, gateway_id: Option<&str>) -> Outcome<Verification> {
+/// find the payment by our reference. `subscription` says the checkout started one, which
+/// PayPal answers as a subscription to approve rather than an order to capture.
+pub async fn verify(
+    vendor: PaymentVendor,
+    reference: &str,
+    gateway_id: Option<&str>,
+    subscription: bool,
+) -> Outcome<Verification> {
     match vendor {
         PaymentVendor::Paystack => paystack::verify(reference).await,
         PaymentVendor::Stripe => stripe::verify(gateway_id).await,
         PaymentVendor::Flutterwave => flutterwave::verify(reference).await,
+        PaymentVendor::Paypal if subscription => paypal::verify_subscription_checkout(gateway_id).await,
         PaymentVendor::Paypal => paypal::verify(gateway_id, reference).await,
         PaymentVendor::Opay => opay::verify(reference).await,
         PaymentVendor::Monnify => monnify::verify(reference).await,
@@ -396,6 +403,8 @@ pub async fn sync_plan(vendor: PaymentVendor, plan: &PlanSync<'_>) -> Outcome<Sy
     match vendor {
         PaymentVendor::Paystack => paystack::sync_plan(plan).await,
         PaymentVendor::Stripe => stripe::sync_plan(plan).await,
+        PaymentVendor::Flutterwave => flutterwave::sync_plan(plan).await,
+        PaymentVendor::Paypal => paypal::sync_plan(plan).await,
         _ => Err(no_subscriptions(vendor)),
     }
 }
@@ -404,16 +413,20 @@ pub async fn fetch_subscription(vendor: PaymentVendor, lookup: &SubscriptionLook
     match vendor {
         PaymentVendor::Paystack => paystack::fetch_subscription(lookup).await,
         PaymentVendor::Stripe => stripe::fetch_subscription(lookup.vendor_subscription_id).await,
+        PaymentVendor::Flutterwave => flutterwave::fetch_subscription(lookup).await,
+        PaymentVendor::Paypal => paypal::fetch_subscription(lookup.vendor_subscription_id).await,
         _ => Err(no_subscriptions(vendor)),
     }
 }
 
-/// Stop the renewals. The paid time runs out on its own: neither vendor refunds a period.
-/// `token` is Paystack's email token; Stripe goes by the id alone.
+/// Stop the renewals. The paid time runs out on our own clock: no vendor refunds a period.
+/// `token` is Paystack's email token; the others go by the id alone.
 pub async fn cancel_subscription(vendor: PaymentVendor, id: &str, token: Option<&str>) -> Outcome<()> {
     match vendor {
         PaymentVendor::Paystack => paystack::toggle_subscription(id, token, false).await,
         PaymentVendor::Stripe => stripe::set_cancel_at_period_end(id, true).await,
+        PaymentVendor::Flutterwave => flutterwave::toggle_subscription(id, false).await,
+        PaymentVendor::Paypal => paypal::cancel_subscription(id).await,
         _ => Err(no_subscriptions(vendor)),
     }
 }
@@ -422,6 +435,11 @@ pub async fn resume_subscription(vendor: PaymentVendor, id: &str, token: Option<
     match vendor {
         PaymentVendor::Paystack => paystack::toggle_subscription(id, token, true).await,
         PaymentVendor::Stripe => stripe::set_cancel_at_period_end(id, false).await,
+        PaymentVendor::Flutterwave => flutterwave::toggle_subscription(id, true).await,
+        PaymentVendor::Paypal => Err(
+            "PayPal cannot switch a cancelled subscription back on. Subscribe again once the current period ends."
+                .into(),
+        ),
         _ => Err(no_subscriptions(vendor)),
     }
 }
@@ -430,6 +448,8 @@ pub fn parse_subscription_event(vendor: PaymentVendor, event_name: &str, payload
     match vendor {
         PaymentVendor::Paystack => paystack::parse_subscription_event(event_name, payload),
         PaymentVendor::Stripe => stripe::parse_subscription_event(event_name, payload),
+        PaymentVendor::Flutterwave => flutterwave::parse_subscription_event(event_name, payload),
+        PaymentVendor::Paypal => paypal::parse_subscription_event(event_name, payload),
         _ => None,
     }
 }
@@ -440,6 +460,8 @@ pub async fn verify_renewal(vendor: PaymentVendor, payment_id: &str) -> Outcome<
     match vendor {
         PaymentVendor::Paystack => paystack::verify(payment_id).await,
         PaymentVendor::Stripe => stripe::verify_invoice(payment_id).await,
+        PaymentVendor::Flutterwave => flutterwave::verify_charge(payment_id).await,
+        PaymentVendor::Paypal => paypal::verify_sale(payment_id).await,
         _ => Err(no_subscriptions(vendor)),
     }
 }

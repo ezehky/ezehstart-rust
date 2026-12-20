@@ -1,15 +1,21 @@
 //! Flutterwave Standard, v3. Amounts go out in major units and our reference is the `tx_ref`.
 //! Webhooks carry no signature: the dashboard's secret hash is echoed in a `verif-hash` header.
+//!
+//! Subscriptions: a plan is a Flutterwave payment plan, and the first checkout carries its id.
+//! Renewals come in as `charge.completed` with a `tx_ref` that isn't ours; they are matched by
+//! the customer's email and plan, and checked by Flutterwave's own transaction id. Flutterwave
+//! never says when the next charge is due, so the period end is ours, moved on each renewal.
 
 use laravel::http::client::{self, PendingRequest};
 use serde_json::{Value, json};
 
 use super::{
-    Bank, Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, SubaccountDetails, VendorSubaccount,
+    Bank, Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubaccountDetails,
+    SubscriptionEvent, SubscriptionEventKind, SubscriptionLookup, SubscriptionState, SyncedPlan, VendorSubaccount,
     Verification, bank_list, body_key, error_message, keys, major, minor_from, platform_percent, same_secret, text,
     unreachable,
 };
-use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
+use crate::models::{PaymentVendor, SubscriptionInterval, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
 const BASE_URL: &str = "https://api.flutterwave.com/v3";
 
@@ -44,6 +50,9 @@ pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
     });
     if let Some(subaccount) = checkout.split {
         body["subaccounts"] = json!([{ "id": subaccount.subaccount_code }]);
+    }
+    if let Some(plan) = checkout.plan {
+        body["payment_plan"] = json!(plan);
     }
 
     let data = send(api().post("/payments").json(body)).await?;
@@ -104,7 +113,8 @@ pub async fn verify(reference: &str) -> Outcome<Verification> {
         channel: text(&data["payment_type"]),
         message: text(&data["processor_response"]),
         subscription_id: None,
-        customer_id: None,
+        // Flutterwave lists subscriptions by the customer's email, so that is the id worth keeping.
+        customer_id: text(&data["customer"]["email"]),
         raw: data,
     })
 }
@@ -170,6 +180,8 @@ pub fn parse_webhook(body: &[u8], payload: &Value) -> ParsedWebhook {
             WebhookTopic::Charge
         } else if event.contains("refund") {
             WebhookTopic::Refund
+        } else if event.starts_with("subscription.") {
+            WebhookTopic::Subscription
         } else {
             WebhookTopic::Other
         },
@@ -251,5 +263,132 @@ pub async fn update_subaccount(subaccount: &SubaccountDetails) -> Outcome<Vendor
         vendor_record_id: text(&data["id"]).or_else(|| subaccount.vendor_record_id.clone()),
         account_name: text(&data["full_name"]).or_else(|| subaccount.account_name.clone()),
         bank_name: text(&data["bank_name"]).or_else(|| subaccount.bank_name.clone()),
+    })
+}
+
+fn interval(interval: SubscriptionInterval) -> &'static str {
+    match interval {
+        SubscriptionInterval::Daily => "daily",
+        SubscriptionInterval::Weekly => "weekly",
+        SubscriptionInterval::Monthly => "monthly",
+        SubscriptionInterval::Quarterly => "quarterly",
+        SubscriptionInterval::Biannually => "bi-anually",
+        SubscriptionInterval::Annually => "yearly",
+    }
+}
+
+pub async fn sync_plan(plan: &PlanSync<'_>) -> Outcome<SyncedPlan> {
+    let data = send(api().post("/payment-plans").json(json!({
+        "name": plan.name,
+        "amount": major(plan.amount),
+        "interval": interval(plan.interval),
+        "currency": plan.currency,
+    })))
+    .await?;
+
+    match text(&data["id"]) {
+        Some(id) => Ok(SyncedPlan {
+            vendor_plan_id: id,
+            vendor_product_id: None,
+        }),
+        None => Err("Flutterwave did not return a payment plan id.".into()),
+    }
+}
+
+/// Listed by the customer's email: the row with our id once we know it, else the one on the plan.
+pub async fn fetch_subscription(lookup: &SubscriptionLookup<'_>) -> Outcome<SubscriptionState> {
+    let Some(email) = lookup.customer_id else {
+        return Err("Flutterwave has no subscription for this customer and plan yet.".into());
+    };
+    let mut query = vec![("email", email)];
+    if let Some(plan) = lookup.vendor_plan_id {
+        query.push(("plan", plan));
+    }
+
+    let data = send(api().get("/subscriptions").query(query)).await?;
+    let row = data
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|row| match lookup.vendor_subscription_id {
+            Some(id) => text(&row["id"]).as_deref() == Some(id),
+            None => text(&row["plan"]).as_deref() == lookup.vendor_plan_id,
+        })
+        .ok_or("Flutterwave has no subscription for this customer and plan yet.")?;
+    let status = row["status"].as_str().unwrap_or_default();
+
+    Ok(SubscriptionState {
+        status: match status {
+            "active" => SubscriptionStatus::Active,
+            "cancelled" => SubscriptionStatus::Cancelled,
+            _ => SubscriptionStatus::Pending,
+        },
+        vendor_subscription_id: text(&row["id"]),
+        period_ends_at: None,
+        cancel_at_period_end: status == "cancelled",
+        token: None,
+    })
+}
+
+pub async fn toggle_subscription(id: &str, enable: bool) -> Outcome<()> {
+    let path = if enable {
+        "/subscriptions/{id}/activate"
+    } else {
+        "/subscriptions/{id}/cancel"
+    };
+
+    send(api().put(path).url_parameters([("id", id)])).await.map(|_| ())
+}
+
+pub fn parse_subscription_event(event_name: &str, payload: &Value) -> Option<SubscriptionEvent> {
+    let data = &payload["data"];
+    let event = |kind, vendor_subscription_id, vendor_plan_id| SubscriptionEvent {
+        kind,
+        vendor_subscription_id,
+        customer_email: text(&data["customer"]["email"]),
+        vendor_plan_id,
+        payment_id: None,
+        period_ends_at: None,
+        token: None,
+    };
+
+    match event_name {
+        // A paid charge on a plan whose tx_ref isn't ours is a renewal. One with no plan was
+        // never a subscription of ours, and isn't guessed at...
+        "charge.completed"
+            if data["status"]
+                .as_str()
+                .is_some_and(|status| status.eq_ignore_ascii_case("successful")) =>
+        {
+            let plan = text(&data["payment_plan"]).or_else(|| text(&data["plan"]["id"]))?;
+
+            Some(SubscriptionEvent {
+                payment_id: text(&data["id"]),
+                ..event(SubscriptionEventKind::Renewed, None, Some(plan))
+            })
+        }
+        "subscription.cancelled" => Some(event(
+            SubscriptionEventKind::Changed,
+            text(&data["id"]),
+            text(&data["plan"]["id"]),
+        )),
+        _ => None,
+    }
+}
+
+/// A renewal charge, by Flutterwave's own transaction id.
+pub async fn verify_charge(id: &str) -> Outcome<Verification> {
+    let data = send(api().get("/transactions/{id}/verify").url_parameters([("id", id)])).await?;
+
+    Ok(Verification {
+        status: status(data["status"].as_str().unwrap_or_default()),
+        amount: minor_from(&data["amount"]),
+        currency: data["currency"].as_str().map(str::to_uppercase),
+        payment_id: text(&data["id"]),
+        channel: text(&data["payment_type"]),
+        message: text(&data["processor_response"]),
+        subscription_id: None,
+        customer_id: text(&data["customer"]["email"]),
+        raw: data,
     })
 }

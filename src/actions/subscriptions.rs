@@ -464,6 +464,17 @@ pub async fn subscribe(
 
     match opened {
         Ok(opened) => {
+            // PayPal's checkout is the subscription itself, so its id is known before the first
+            // sale's webhook arrives, which names nothing else to find it by.
+            if vendor == PaymentVendor::Paypal
+                && let Some(id) = &opened.gateway_id
+            {
+                update!(Subscription::query().filter(Subscription::id.eq(subscription.id)) {
+                    vendor_subscription_id: Some(id.clone()),
+                })
+                .await?;
+            }
+
             update!(gateway {
                 gateway_url: Some(opened.url.clone()),
                 gateway_id: opened.gateway_id.or(gateway.gateway_id.clone()),

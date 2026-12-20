@@ -1,16 +1,21 @@
 //! PayPal Orders v2. Calls carry an OAuth token cached until shortly before it lapses. The
 //! customer approves an order and the kit captures it when verifying, so the money moves only
 //! once the server has asked. Webhook signatures are checked by asking PayPal.
+//!
+//! Subscriptions: a plan is a catalog product with a billing plan, and the customer approves a
+//! subscription rather than an order. There is no capture: every payment, the first included,
+//! is a sale, reported as PAYMENT.SALE.COMPLETED and checked by fetching the sale back.
 
 use laravel::http::client::{self, PendingRequest};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::{
-    Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, Verification, body_key, cached_token,
-    error_message, keys, major_text, minor_from, take, text, unreachable,
+    Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubscriptionEvent, SubscriptionEventKind,
+    SubscriptionState, SyncedPlan, Verification, body_key, cached_token, error_message, keys, major_text, minor_from,
+    take, text, unreachable,
 };
-use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
+use crate::models::{PaymentVendor, SubscriptionInterval, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
 const ZERO_DECIMAL: [&str; 3] = ["HUF", "JPY", "TWD"];
 
@@ -72,6 +77,10 @@ fn amount(minor: u64, currency: &str) -> String {
 }
 
 pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
+    if let Some(plan) = checkout.plan {
+        return subscribe(checkout, plan).await;
+    }
+
     let order = send(
         api()
             .await?
@@ -277,6 +286,8 @@ pub fn parse_webhook(body: &[u8], payload: &Value) -> ParsedWebhook {
             WebhookTopic::Refund
         } else if kind.starts_with("CHECKOUT.ORDER.") || kind.starts_with("PAYMENT.CAPTURE.") {
             WebhookTopic::Charge
+        } else if kind.starts_with("BILLING.SUBSCRIPTION.") || kind.starts_with("PAYMENT.SALE.") {
+            WebhookTopic::Subscription
         } else {
             WebhookTopic::Other
         },
@@ -298,4 +309,254 @@ fn capture_from_links(links: &Value) -> Option<String> {
     href.contains("/captures/")
         .then(|| href.trim_end_matches('/').rsplit('/').next().map(str::to_owned))
         .flatten()
+}
+
+/// The approval link for a subscription. The id that comes back is the subscription's, kept as
+/// the checkout id: it is what the callback asks about.
+async fn subscribe(checkout: &Checkout<'_>, plan: &str) -> Outcome<Opened> {
+    let subscription = send(
+        api()
+            .await?
+            .post("/v1/billing/subscriptions")
+            .header("PayPal-Request-Id", format!("subscribe-{}", checkout.reference))
+            .json(json!({
+                "plan_id": plan,
+                "custom_id": checkout.reference,
+                "subscriber": { "email_address": checkout.email },
+                "application_context": {
+                    "brand_name": take(&laravel::config().app.name, 120),
+                    "user_action": "SUBSCRIBE_NOW",
+                    "shipping_preference": "NO_SHIPPING",
+                    "return_url": checkout.callback_url,
+                    "cancel_url": checkout.cancel_url,
+                },
+            })),
+    )
+    .await?;
+
+    let url = subscription["links"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|link| link["rel"].as_str() == Some("approve"))
+        .and_then(|link| text(&link["href"]));
+
+    match url {
+        Some(url) => Ok(Opened {
+            url,
+            gateway_id: text(&subscription["id"]),
+        }),
+        None => Err("PayPal did not return an approval link.".into()),
+    }
+}
+
+fn unit_and_count(interval: SubscriptionInterval) -> (&'static str, u8) {
+    match interval {
+        SubscriptionInterval::Daily => ("DAY", 1),
+        SubscriptionInterval::Weekly => ("WEEK", 1),
+        SubscriptionInterval::Monthly => ("MONTH", 1),
+        SubscriptionInterval::Quarterly => ("MONTH", 3),
+        SubscriptionInterval::Biannually => ("MONTH", 6),
+        SubscriptionInterval::Annually => ("YEAR", 1),
+    }
+}
+
+/// A billing plan hangs off a catalog product, made once per plan and reused for its prices.
+pub async fn sync_plan(plan: &PlanSync<'_>) -> Outcome<SyncedPlan> {
+    let product_id = match plan.product_id {
+        Some(product_id) => product_id.to_owned(),
+        None => {
+            let product = send(
+                api()
+                    .await?
+                    .post("/v1/catalogs/products")
+                    .header("PayPal-Request-Id", format!("product-{}", plan.plan_id))
+                    .json(json!({ "name": take(plan.name, 120), "type": "SERVICE" })),
+            )
+            .await?;
+
+            text(&product["id"]).ok_or("PayPal did not return a product id.")?
+        }
+    };
+    let (unit, count) = unit_and_count(plan.interval);
+
+    let billing_plan = send(
+        api()
+            .await?
+            .post("/v1/billing/plans")
+            .header("PayPal-Request-Id", format!("plan-{}-{}", plan.price_id, plan.amount))
+            .json(json!({
+                "product_id": product_id,
+                "name": take(plan.name, 120),
+                "status": "ACTIVE",
+                "billing_cycles": [{
+                    "frequency": { "interval_unit": unit, "interval_count": count },
+                    "tenure_type": "REGULAR",
+                    "sequence": 1,
+                    "total_cycles": 0,
+                    "pricing_scheme": { "fixed_price": {
+                        "value": amount(plan.amount, plan.currency),
+                        "currency_code": plan.currency,
+                    } },
+                }],
+                "payment_preferences": { "auto_bill_outstanding": true, "payment_failure_threshold": 3 },
+            })),
+    )
+    .await?;
+
+    match text(&billing_plan["id"]) {
+        Some(id) => Ok(SyncedPlan {
+            vendor_plan_id: id,
+            vendor_product_id: Some(product_id),
+        }),
+        None => Err("PayPal did not return a plan id.".into()),
+    }
+}
+
+async fn subscription_details(id: &str) -> Outcome<Value> {
+    send(
+        api()
+            .await?
+            .get("/v1/billing/subscriptions/{id}")
+            .url_parameters([("id", id)]),
+    )
+    .await
+}
+
+fn date(value: &Value) -> Option<laravel::time::Timestamp> {
+    value.as_str().and_then(|value| value.parse().ok())
+}
+
+/// Active with a last payment is a paid first cycle. The sale behind it is looked up, so the
+/// PAYMENT.SALE.COMPLETED that follows is known as the same money rather than a renewal.
+pub async fn verify_subscription_checkout(id: Option<&str>) -> Outcome<Verification> {
+    let Some(id) = id else {
+        return Err("PayPal could not be asked about this subscription.".into());
+    };
+    let data = subscription_details(id).await?;
+    let last_payment = &data["billing_info"]["last_payment"];
+
+    let status = match data["status"].as_str().unwrap_or_default() {
+        "ACTIVE" if last_payment.is_object() => TransactionStatus::Confirmed,
+        "CANCELLED" | "EXPIRED" => TransactionStatus::Cancelled,
+        _ => TransactionStatus::Processing,
+    };
+
+    let mut sale_id = None;
+    if status == TransactionStatus::Confirmed {
+        let window = |at: laravel::time::Timestamp| at.format("%Y-%m-%dT%H:%M:%SZ").to_string();
+        let sales = send(
+            api()
+                .await?
+                .get("/v1/billing/subscriptions/{id}/transactions")
+                .url_parameters([("id", id)])
+                .query([
+                    ("start_time", window(laravel::now().minus(2.days()).timestamp())),
+                    ("end_time", window(laravel::now().plus(1.days()).timestamp())),
+                ]),
+        )
+        .await?;
+        sale_id = sales["transactions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|sale| sale["status"].as_str() == Some("COMPLETED"))
+            .and_then(|sale| text(&sale["id"]));
+    }
+
+    Ok(Verification {
+        status,
+        amount: minor_from(&last_payment["amount"]["value"]),
+        currency: last_payment["amount"]["currency_code"].as_str().map(str::to_uppercase),
+        payment_id: sale_id,
+        channel: Some("paypal".to_owned()),
+        message: text(&data["status"]),
+        subscription_id: text(&data["id"]).or_else(|| Some(id.to_owned())),
+        customer_id: text(&data["subscriber"]["payer_id"]),
+        raw: data,
+    })
+}
+
+pub async fn fetch_subscription(id: Option<&str>) -> Outcome<SubscriptionState> {
+    let Some(id) = id else {
+        return Err("PayPal has not reported a subscription id for this yet.".into());
+    };
+    let data = subscription_details(id).await?;
+    let status = data["status"].as_str().unwrap_or_default();
+
+    Ok(SubscriptionState {
+        status: match status {
+            "ACTIVE" => SubscriptionStatus::Active,
+            "SUSPENDED" => SubscriptionStatus::PastDue,
+            "CANCELLED" => SubscriptionStatus::Cancelled,
+            "EXPIRED" => SubscriptionStatus::Expired,
+            _ => SubscriptionStatus::Pending,
+        },
+        vendor_subscription_id: text(&data["id"]),
+        period_ends_at: date(&data["billing_info"]["next_billing_time"]),
+        cancel_at_period_end: status == "CANCELLED",
+        token: None,
+    })
+}
+
+/// PayPal has no "at period end": a cancelled subscription stops billing at once, and the time
+/// already paid for runs out on our own clock.
+pub async fn cancel_subscription(id: &str) -> Outcome<()> {
+    send(
+        api()
+            .await?
+            .post("/v1/billing/subscriptions/{id}/cancel")
+            .url_parameters([("id", id)])
+            .json(json!({ "reason": "Cancelled by the subscriber." })),
+    )
+    .await
+    .map(|_| ())
+}
+
+pub fn parse_subscription_event(event_name: &str, payload: &Value) -> Option<SubscriptionEvent> {
+    let resource = &payload["resource"];
+    let event = |kind, vendor_subscription_id| SubscriptionEvent {
+        kind,
+        vendor_subscription_id,
+        customer_email: None,
+        vendor_plan_id: None,
+        payment_id: None,
+        period_ends_at: None,
+        token: None,
+    };
+
+    match event_name {
+        "PAYMENT.SALE.COMPLETED" => Some(SubscriptionEvent {
+            payment_id: text(&resource["id"]),
+            ..event(SubscriptionEventKind::Renewed, text(&resource["billing_agreement_id"]))
+        }),
+        "BILLING.SUBSCRIPTION.PAYMENT.FAILED" => {
+            Some(event(SubscriptionEventKind::PaymentFailed, text(&resource["id"])))
+        }
+        name if name.starts_with("BILLING.SUBSCRIPTION.") => {
+            Some(event(SubscriptionEventKind::Changed, text(&resource["id"])))
+        }
+        _ => None,
+    }
+}
+
+/// A sale, the first payment or a renewal, by PayPal's id for it.
+pub async fn verify_sale(id: &str) -> Outcome<Verification> {
+    let data = send(api().await?.get("/v1/payments/sale/{id}").url_parameters([("id", id)])).await?;
+
+    Ok(Verification {
+        status: match data["state"].as_str().unwrap_or_default() {
+            "completed" => TransactionStatus::Confirmed,
+            "denied" | "refunded" | "reversed" => TransactionStatus::Failed,
+            _ => TransactionStatus::Processing,
+        },
+        amount: minor_from(&data["amount"]["total"]),
+        currency: data["amount"]["currency"].as_str().map(str::to_uppercase),
+        payment_id: text(&data["id"]),
+        channel: Some("paypal".to_owned()),
+        message: text(&data["state"]),
+        subscription_id: text(&data["billing_agreement_id"]),
+        customer_id: None,
+        raw: data,
+    })
 }

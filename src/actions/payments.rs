@@ -205,7 +205,14 @@ pub async fn verify(transaction: &Transaction) -> laravel::Result<Outcome<Transa
         return Ok(Err(format!("{} is not configured.", gateway.vendor.label())));
     }
 
-    let result = match gateways::verify(gateway.vendor, &transaction.reference, gateway.gateway_id.as_deref()).await {
+    let result = match gateways::verify(
+        gateway.vendor,
+        &transaction.reference,
+        gateway.gateway_id.as_deref(),
+        subscriptions::subscription_of(transaction).is_some(),
+    )
+    .await
+    {
         Ok(result) => result,
         Err(reason) => return Ok(Err(reason)),
     };

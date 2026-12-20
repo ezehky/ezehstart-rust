@@ -75,7 +75,10 @@ impl PaymentVendor {
 
     /// The vendors whose drivers bill subscriptions; the rest are never offered for a plan.
     pub fn bills_subscriptions(self) -> bool {
-        matches!(self, PaymentVendor::Paystack | PaymentVendor::Stripe)
+        matches!(
+            self,
+            PaymentVendor::Paystack | PaymentVendor::Stripe | PaymentVendor::Flutterwave | PaymentVendor::Paypal
+        )
     }
 
     /// The vendors a checkout can be split through, each holding its own subaccounts.

@@ -73,7 +73,10 @@ async fn every_vendor_with_keys_is_offered(_app: Application) -> laravel::Result
         PaymentVendor::Bachs,
     ] {
         assert!(offered.contains(&vendor), "{} should be offered", vendor.label());
-        assert!(!vendor.bills_subscriptions());
+        assert_eq!(
+            vendor.bills_subscriptions(),
+            matches!(vendor, PaymentVendor::Flutterwave | PaymentVendor::Paypal)
+        );
     }
     // Paystack and Stripe have no keys in this app...
     assert!(!offered.contains(&PaymentVendor::Paystack));
