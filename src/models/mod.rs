@@ -1,6 +1,7 @@
 mod account;
 mod activity_log;
 mod blog;
+mod country;
 mod email;
 mod faq;
 mod image;
@@ -30,6 +31,7 @@ pub use email::{
     HeadingLevel, IconVariant, LogoVariant, PostsMode, RecipientStatus, Recurrence, SocialLink, SocialSource,
     SocialStyle, SystemEmail,
 };
+pub use country::{Country, Region};
 pub use faq::{Faq, FaqFactory, FaqType};
 pub use image::{Image, ImageFactory, ImageFolder, ImageFolderFactory, ImageUsage, MediaVisibility};
 pub use ledger::{

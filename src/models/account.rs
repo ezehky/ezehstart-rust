@@ -15,6 +15,8 @@ pub struct UserProfile {
     pub city: Option<String>,
     pub bio: Option<String>,
     pub work: Option<String>,
+    pub country_id: Option<u64>,
+    pub region_id: Option<u64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

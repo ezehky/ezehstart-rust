@@ -1,9 +1,11 @@
-use laravel::db::seeder;
+use std::collections::HashMap;
+
+use laravel::db::{self, seeder, values};
 use laravel::model::create;
 
 use crate::actions::{blog, currencies};
 use crate::models::{
-    Currency, GateAccess, GateMap, NotificationKind, NotificationType, RATE_SCALE, Role, User, UserType, full_gates,
+    Country, Currency, GateAccess, GateMap, NotificationKind, NotificationType, RATE_SCALE, Role, User, UserType, full_gates,
 };
 
 /// The roles and the first administrator. Matches on natural keys, so running it again
@@ -94,6 +96,84 @@ pub async fn database() -> laravel::Result<()> {
     .await?;
 
     admin.roles().attach_missing([&super_admin]).await?;
+
+    countries().await?;
+
+    Ok(())
+}
+
+#[derive(serde::Deserialize)]
+struct SeedCountry {
+    name: String,
+    iso2: String,
+    iso3: Option<String>,
+    phone_code: Option<String>,
+    currency: Option<String>,
+    currency_symbol: Option<String>,
+    flag: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct SeedRegion {
+    country: String,
+    name: String,
+}
+
+/// Countries and their regions, from files in the repository rather than a download, so a
+/// first install works with no network. Refresh them from the dr5hn countries-states-cities
+/// dataset. Countries are matched on iso2 and regions on (country, name), and neither touches
+/// `is_active`, so a place an administrator switched off stays off through the next deploy.
+#[seeder(without_events)]
+pub async fn countries() -> laravel::Result<()> {
+    let countries: Vec<SeedCountry> = serde_json::from_str(include_str!("../data/countries.json"))?;
+    let regions: Vec<SeedRegion> = serde_json::from_str(include_str!("../data/regions.json"))?;
+    let now = laravel::now();
+
+    for chunk in countries.chunks(200) {
+        let rows: Vec<_> = chunk
+            .iter()
+            .map(|country| {
+                values! {
+                    name: &country.name,
+                    iso2: &country.iso2,
+                    iso3: &country.iso3,
+                    phone_code: &country.phone_code,
+                    currency: &country.currency,
+                    currency_symbol: &country.currency_symbol,
+                    flag: &country.flag,
+                    created_at: now.clone(),
+                    updated_at: now.clone(),
+                }
+            })
+            .collect();
+
+        db::table("countries")
+            .upsert(
+                rows,
+                ["iso2"],
+                ["name", "iso3", "phone_code", "currency", "currency_symbol", "flag", "updated_at"],
+            )
+            .await?;
+    }
+
+    let ids: HashMap<String, u64> = Country::query()
+        .get()
+        .await?
+        .into_iter()
+        .map(|country| (country.iso2, country.id))
+        .collect();
+
+    let rows: Vec<_> = regions
+        .iter()
+        .filter_map(|region| {
+            let country_id = *ids.get(&region.country)?;
+            Some(values! { country_id: country_id, name: &region.name, created_at: now.clone(), updated_at: now.clone() })
+        })
+        .collect();
+
+    for chunk in rows.chunks(1000) {
+        db::table("regions").insert_or_ignore(chunk.to_vec()).await?;
+    }
 
     Ok(())
 }

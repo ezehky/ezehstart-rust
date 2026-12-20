@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 
 use crate::actions::{currencies, ledger, media_folders, notifications};
 use crate::models::{
-    ActivityAction, ActivityLog, Currency, Image, NewsletterSubscriber, Notification, NotificationType, Passkey,
-    Policy, SiteConfig, Subscription, SubscriptionPlan, Transaction, User, UserConnectedAccount, UserConsent, UserProfile,
+    ActivityAction, ActivityLog, Country, Currency, Image, NewsletterSubscriber, Notification, NotificationType, Passkey,
+    Policy, Region, SiteConfig, Subscription, SubscriptionPlan, Transaction, User, UserConnectedAccount, UserConsent, UserProfile,
     UserTwoFactor,
     Video,
 };
@@ -107,11 +107,23 @@ async fn account(user: &User) -> laravel::Result<Value> {
 }
 
 async fn profile(user: &User) -> laravel::Result<Option<Value>> {
-    let profile = UserProfile::first_where(UserProfile::user_id.eq(user.id)).await?;
+    let Some(profile) = UserProfile::first_where(UserProfile::user_id.eq(user.id)).await? else {
+        return Ok(None);
+    };
+    let country = match profile.country_id {
+        Some(id) => Country::find(id).await?.map(|country| country.name),
+        None => None,
+    };
+    let region = match profile.region_id {
+        Some(id) => Region::find(id).await?.map(|region| region.name),
+        None => None,
+    };
 
-    Ok(profile.map(|profile| {
+    Ok(Some({
         json!({
             "gender": profile.gender,
+            "country": country,
+            "region": region,
             "city": profile.city,
             "work": profile.work,
             "bio": profile.bio,

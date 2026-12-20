@@ -1,4 +1,5 @@
-import { Form, usePage } from '@inertiajs/react';
+import { Form, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/page-header';
@@ -12,6 +13,8 @@ import type { SharedProps } from '@/types';
 interface Profile {
     gender: string | null;
     city: string | null;
+    country_id: number | null;
+    region_id: number | null;
     work: string | null;
     bio: string | null;
 }
@@ -19,10 +22,25 @@ interface Profile {
 const selectClass =
     'flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
-export default function ProfilePage({ profile }: { profile: Profile | null }) {
+export default function ProfilePage({
+    profile,
+    countries,
+    regions,
+}: {
+    profile: Profile | null;
+    countries: { id: number; label: string }[];
+    regions: { id: number; name: string }[];
+}) {
     const { auth } = usePage<SharedProps>().props;
     const prefix = useWorkspacePrefix();
     const user = auth.user!;
+    const [country, setCountry] = useState(profile?.country_id ? String(profile.country_id) : '');
+
+    // The regions follow the country; only that prop is fetched again...
+    const pickCountry = (value: string) => {
+        setCountry(value);
+        router.reload({ only: ['regions'], data: { country: value || undefined } });
+    };
 
     return (
         <WorkspaceLayout title="Profile">
@@ -67,6 +85,45 @@ export default function ProfilePage({ profile }: { profile: Profile | null }) {
                                             <option value="female">Female</option>
                                             <option value="male">Male</option>
                                             <option value="other">Other</option>
+                                        </select>
+                                    </Field>
+
+                                    <Field label="Country" htmlFor="country_id" error={errors.country_id}>
+                                        <select
+                                            id="country_id"
+                                            name="country_id"
+                                            value={country}
+                                            onChange={(event) => pickCountry(event.target.value)}
+                                            className={selectClass}
+                                        >
+                                            <option value="">Not set</option>
+                                            {countries.map((option) => (
+                                                <option key={option.id} value={option.id}>
+                                                    {option.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+
+                                    <Field label="State or region" htmlFor="region_id" error={errors.region_id}>
+                                        <select
+                                            key={country}
+                                            id="region_id"
+                                            name="region_id"
+                                            defaultValue={
+                                                String(profile?.country_id ?? '') === country
+                                                    ? (profile?.region_id ?? '')
+                                                    : ''
+                                            }
+                                            disabled={!country || regions.length === 0}
+                                            className={selectClass}
+                                        >
+                                            <option value="">Not set</option>
+                                            {regions.map((option) => (
+                                                <option key={option.id} value={option.id}>
+                                                    {option.name}
+                                                </option>
+                                            ))}
                                         </select>
                                     </Field>
 
