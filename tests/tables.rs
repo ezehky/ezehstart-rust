@@ -190,3 +190,24 @@ async fn administrators_without_a_live_role_can_be_found(app: Application) -> la
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_listing_exports_as_a_printable_pdf(app: Application) -> laravel::Result<()> {
+    let admin = admin_with(&[("users.members", GateAccess::View)]).await?;
+    User::factory()
+        .state(|user, _| user.name("Printed Member"))
+        .create()
+        .await?;
+
+    let response = app
+        .get("/app-splash/members/export?format=pdf&columns=name,email")
+        .acting_as(&admin)
+        .await;
+
+    response.assert_ok();
+    let pdf = response.text();
+    assert!(pdf.starts_with("%PDF"));
+    assert!(pdf.contains("Printed Member"));
+
+    Ok(())
+}

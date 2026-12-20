@@ -479,6 +479,7 @@ function ExportDialog({
                             {[
                                 ['csv', 'CSV (.csv)'],
                                 ['xlsx', 'Excel (.xlsx)'],
+                                ['pdf', 'PDF (.pdf)'],
                             ].map(([value, label]) => (
                                 <Label key={value} className="font-normal">
                                     <input

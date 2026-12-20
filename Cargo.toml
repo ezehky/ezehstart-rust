@@ -28,6 +28,7 @@ lettre = { version = "0.11", default-features = false, features = [
     "webpki-roots",
 ] }
 mimalloc = "0.1"
+pdf-writer = "0.16.0"
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 rust_xlsxwriter = "0.106.0"

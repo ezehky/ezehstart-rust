@@ -4,6 +4,8 @@
 //! What can leave in an export is what the account can already see: the route's gate decides
 //! whether it may export at all, and the declared columns decide what the file can hold.
 
+mod pdf;
+
 use laravel::db::{Builder, col};
 use laravel::http::Download;
 use laravel::model::Model;
@@ -115,6 +117,8 @@ pub enum ExportFormat {
     #[default]
     Csv,
     Xlsx,
+    /// For reading and printing rather than for data: see `pdf`.
+    Pdf,
 }
 
 /// What the export dialog sends: a format and the columns, in the order they were ticked.
@@ -252,6 +256,7 @@ pub async fn export(
     let extension = match format {
         ExportFormat::Csv => "csv",
         ExportFormat::Xlsx => "xlsx",
+        ExportFormat::Pdf => "pdf",
     };
 
     ActivityLog::entry(
@@ -268,6 +273,16 @@ pub async fn export(
     Ok(match format {
         ExportFormat::Csv => Download::new(filename, csv(columns, &rows)),
         ExportFormat::Xlsx => Download::new(filename, xlsx(columns, &rows)?),
+        ExportFormat::Pdf => {
+            let headings: Vec<&str> = columns.iter().map(|column| column.label).collect();
+            let title = subject.upper_first();
+            let subtitle = format!(
+                "{} row(s), exported {}",
+                rows.len(),
+                laravel::now().format("%Y-%m-%d %H:%M")
+            );
+            Download::new(filename, pdf::render(&title, &subtitle, &headings, &rows))
+        }
     })
 }
 
