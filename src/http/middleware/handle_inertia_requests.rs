@@ -2,7 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::actions::{admin_queue, brand_colour, currencies, impersonation, notifications, policies};
+use crate::actions::{admin_queue, brand_colour, captcha, currencies, impersonation, notifications, policies};
 use crate::models::{Announcement, GateMap, Notification, PolicyType, SiteConfig, User};
 
 pub struct HandleInertiaRequests;
@@ -74,6 +74,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         // normalised hex, so it holds nothing a visitor typed.
         laravel::view::share("brand_styles", brand_colour::styles(&config.brand));
 
+        let captcha_site_key = captcha::site_key(&config);
         let active_currencies = currencies::active().await?;
         let currency = currencies::for_user(&active_currencies, user.as_ref());
 
@@ -85,6 +86,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             impersonating,
             accountDeletion => config.accounts.deletion,
             dataExport => config.accounts.data_export,
+            captchaSiteKey => captcha_site_key,
             outstandingPolicies => outstanding_policies,
             analytics,
             cookieBanner => cookie_banner,

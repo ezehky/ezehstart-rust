@@ -49,6 +49,8 @@ pub fn configure() -> ApplicationBuilder {
             ("SMS_SENDER", "log"),
             ("STRIPE_SECRET_KEY", ""),
             ("STRIPE_WEBHOOK_SECRET", ""),
+            ("TURNSTILE_SECRET_KEY", "test-turnstile-secret"),
+            ("TURNSTILE_SITE_KEY", "test-turnstile-site-key"),
             ("WORKFLOW_STORE", "memory"),
         ])
         .refresh_database()

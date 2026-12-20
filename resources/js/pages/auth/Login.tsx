@@ -3,6 +3,7 @@ import { Fingerprint } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { Field, InputError } from '@/components/field';
+import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -10,7 +11,15 @@ import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 import { browserSupportsWebAuthn, explainPasskeyError, signInCredential } from '@/lib/passkeys';
 
-export default function Login({ canRegister, passkeys }: { canRegister: boolean; passkeys: boolean }) {
+export default function Login({
+    canRegister,
+    passkeys,
+    captchaRequired,
+}: {
+    canRegister: boolean;
+    passkeys: boolean;
+    captchaRequired: boolean;
+}) {
     return (
         <AuthLayout title="Sign in" description="Enter your email and password to continue.">
             <Form action="/login" method="post" resetOnError={['password']} className="grid gap-5">
@@ -48,6 +57,8 @@ export default function Login({ canRegister, passkeys }: { canRegister: boolean;
                             <Checkbox id="remember" name="remember" value="1" />
                             Remember me on this device
                         </Label>
+
+                        {captchaRequired && <Turnstile action="login" errors={errors} />}
 
                         <Button type="submit" disabled={processing} className="w-full">
                             Sign in

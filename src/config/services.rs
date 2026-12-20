@@ -131,3 +131,13 @@ pub struct MailKeys {
     #[env("MAIL_SCHEME")]
     pub smtp_scheme: Option<String>,
 }
+
+/// Cloudflare Turnstile, the captcha on the guest forms. The site key is public by design (it
+/// is in every page that shows the widget); the secret never leaves the server.
+#[derive(Debug, Clone, Section)]
+pub struct Turnstile {
+    #[env("TURNSTILE_SITE_KEY")]
+    pub site_key: Option<String>,
+    #[env("TURNSTILE_SECRET_KEY")]
+    pub secret: Option<String>,
+}

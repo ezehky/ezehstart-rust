@@ -4,7 +4,7 @@ use laravel::mail;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use crate::actions::{OneTimeCode, passwords};
+use crate::actions::{OneTimeCode, captcha, passwords};
 use crate::http::handlers::auth::session;
 use crate::mail::PasswordResetCode;
 use crate::models::{ActivityAction, ActivityLog, User, UserStatus};
@@ -15,6 +15,8 @@ pub struct RequestCode {
     #[transform(lowercase)]
     #[validate(required, email)]
     email: String,
+    #[serde(default)]
+    captcha: Option<String>,
 }
 
 #[laravel::query]
@@ -40,7 +42,10 @@ pub async fn create() -> Page {
 
 /// Every well-formed address gets the same reply, and only a real account gets a code, so the
 /// form never says whether an address is registered.
-pub async fn store(Valid(form): Valid<RequestCode>) -> laravel::Result<Redirect> {
+pub async fn store(request: Request) -> laravel::Result<Redirect> {
+    let form = request.validate::<RequestCode>().await?;
+    captcha::check(form.captcha.as_deref(), &request).await?;
+
     let reset = OneTimeCode::password_reset(&form.email);
     let wait = reset.seconds_until_resend().await?;
 

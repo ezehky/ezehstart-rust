@@ -87,6 +87,7 @@ export interface SharedProps {
     impersonating: { minutesRemaining: number } | null;
     accountDeletion: boolean;
     dataExport: boolean;
+    captchaSiteKey: string | null;
     outstandingPolicies: { title: string; href: string; version: string }[];
     legalPages: { label: string; href: string }[];
     analytics: string | null;

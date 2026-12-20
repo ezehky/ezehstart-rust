@@ -409,6 +409,9 @@ pub struct Security {
     /// Offer passkey sign-in and enrolment. On by default: nothing about a passkey needs a key
     /// in `.env`. Off closes the routes as well as hiding the buttons.
     pub passkeys: bool,
+    /// Ask for a Cloudflare Turnstile check on registration, password reset and the newsletter
+    /// form, and on sign-in once an address has failed twice. Needs the keys in `.env`.
+    pub captcha: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -632,6 +635,7 @@ impl Default for Security {
             password_history: 3,
             two_factor: false,
             passkeys: true,
+            captcha: false,
         }
     }
 }

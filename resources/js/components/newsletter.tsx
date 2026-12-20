@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { AnnouncementIcon } from '@/components/announcement-icon';
 import { InputError } from '@/components/field';
+import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -13,7 +14,7 @@ const SUBSCRIBED_KEY = 'newsletter-subscribed';
 
 /** The sign-up form, in the footer and inside the popup. */
 export function NewsletterForm({ onSubscribed, compact }: { onSubscribed?: () => void; compact?: boolean }) {
-    const form = useForm({ email: '' });
+    const form = useForm({ email: '', captcha: '' });
     const [done, setDone] = useState(false);
 
     function submit(event: React.FormEvent) {
@@ -49,6 +50,13 @@ export function NewsletterForm({ onSubscribed, compact }: { onSubscribed?: () =>
                 </Button>
             </div>
             <InputError message={form.errors.email} />
+            {form.data.email !== '' && (
+                <Turnstile
+                    action="newsletter"
+                    errors={form.errors}
+                    onToken={(token) => form.setData('captcha', token)}
+                />
+            )}
         </form>
     );
 }

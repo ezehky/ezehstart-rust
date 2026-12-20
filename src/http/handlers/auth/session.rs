@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::invalid;
 
-use crate::actions::{impersonation, two_factor};
+use crate::actions::{captcha, impersonation, two_factor};
 use crate::http::handlers::auth::two_factor_challenge;
 use crate::http::handlers::dashboard;
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, User};
@@ -20,10 +20,12 @@ pub struct Login {
     password: Password,
     #[serde(default)]
     remember: bool,
+    #[serde(default)]
+    captcha: Option<String>,
 }
 
 #[laravel::auth::page(login)]
-pub async fn create() -> laravel::Result<Page> {
+pub async fn create(request: Request) -> laravel::Result<Page> {
     let config = SiteConfig::load().await?;
 
     Ok(inertia::render(
@@ -31,6 +33,7 @@ pub async fn create() -> laravel::Result<Page> {
         props! {
             canRegister => config.security.registration,
             passkeys => config.security.passkeys,
+            captchaRequired => captcha::login_challenged(&request).await?,
         },
     ))
 }
@@ -52,9 +55,16 @@ pub async fn store(auth: Auth<User>, session: Session, request: Request) -> lara
         invalid!(email => format!("Too many sign-in attempts. Please try again in {seconds} seconds."));
     }
 
+    // Asked for only once this address has failed twice; a first try just signs in...
+    if captcha::login_challenged(&request).await? {
+        captcha::check(form.captcha.as_deref(), &request).await?;
+    }
+
     let Some(user) = auth.validate(&form.email, &form.password).await? else {
+        captcha::record_login_failure(&request).await?;
         invalid!(email => "These credentials do not match our records.");
     };
+    captcha::clear_login_failures(&request).await?;
 
     if let Some(message) = user.status.blocked_message() {
         invalid!(email => message);

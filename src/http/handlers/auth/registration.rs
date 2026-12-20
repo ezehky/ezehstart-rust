@@ -9,7 +9,7 @@ use laravel::prelude::*;
 
 use serde_json::json;
 
-use crate::actions::{OneTimeCode, email_templates, policies};
+use crate::actions::{OneTimeCode, captcha, email_templates, policies};
 use crate::http::handlers::{auth::email_verification, dashboard};
 use crate::mail::Welcome;
 use crate::models::{ActivityAction, ActivityLog, SiteConfig, SystemEmail, User};
@@ -27,6 +27,8 @@ pub struct Register {
     #[serde(default)]
     #[validate(accepted.message("Please accept our policies to create an account."))]
     agreed_to_terms: bool,
+    #[serde(default)]
+    captcha: Option<String>,
 }
 
 pub async fn create() -> laravel::Result<Page> {
@@ -44,6 +46,7 @@ pub async fn create() -> laravel::Result<Page> {
 pub async fn store(auth: Auth<User>, request: Request) -> laravel::Result<Redirect> {
     let config = ensure_open().await?;
     let form = request.validate::<Register>().await?;
+    captcha::check(form.captcha.as_deref(), &request).await?;
 
     // Read before the transaction, against the same rows the checkbox was rendered from...
     let consented = policies::requiring_consent().await?;

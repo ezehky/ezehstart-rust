@@ -2,7 +2,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::invalid;
 
-use crate::actions::newsletter;
+use crate::actions::{captcha, newsletter};
 use crate::models::SiteConfig;
 
 #[laravel::input]
@@ -11,6 +11,8 @@ pub struct SignUp {
     #[transform(lowercase)]
     #[validate(required, email, max_length(190))]
     email: String,
+    #[serde(default)]
+    captcha: Option<String>,
 }
 
 /// The footer and popup form. The switch is checked here rather than trusted to the page: a tab
@@ -21,6 +23,7 @@ pub async fn store(request: Request) -> laravel::Result<Redirect> {
     }
 
     let form = request.validate::<SignUp>().await?;
+    captcha::check(form.captcha.as_deref(), &request).await?;
 
     if rate_limit::attempt(&format!("newsletter:{}", request.ip()), Limit::per(5, 1.minutes()))
         .await?

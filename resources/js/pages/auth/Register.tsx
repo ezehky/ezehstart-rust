@@ -1,6 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 
 import { Field } from '@/components/field';
+import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -60,6 +61,8 @@ export default function Register({ policies }: { policies: { title: string; href
                                 <p className="text-sm text-destructive">{errors.agreed_to_terms}</p>
                             )}
                         </div>
+
+                        <Turnstile action="register" errors={errors} />
 
                         <Button type="submit" disabled={processing} className="w-full">
                             Create account

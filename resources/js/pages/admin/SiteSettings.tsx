@@ -20,6 +20,7 @@ interface SiteConfig {
         password_history: number;
         two_factor: boolean;
         passkeys: boolean;
+        captcha: boolean;
     };
     email: {
         verification: boolean;
@@ -89,7 +90,13 @@ function Switch({
     );
 }
 
-export default function SiteSettings({ config }: { config: SiteConfig }) {
+export default function SiteSettings({
+    config,
+    captchaConfigured,
+}: {
+    config: SiteConfig;
+    captchaConfigured: boolean;
+}) {
     const { gates } = usePage<SharedProps>().props.auth;
     const readOnly = !covers(gates['config.site'], 'modify');
 
@@ -169,6 +176,19 @@ export default function SiteSettings({ config }: { config: SiteConfig }) {
                                     defaultChecked={config.security.passkeys}
                                     disabled={readOnly}
                                 />
+                                <div className="grid gap-1.5">
+                                    <Switch
+                                        name="captcha"
+                                        label="Ask for a captcha on registration, password reset and the newsletter form"
+                                        defaultChecked={config.security.captcha}
+                                        disabled={readOnly}
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        Cloudflare Turnstile. Sign-in only asks once an address has failed twice.
+                                        {!captchaConfigured &&
+                                            ' TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are not set, so it stays off until they are.'}
+                                    </p>
+                                </div>
                                 <div className="grid gap-5 sm:grid-cols-3">
                                     <Field
                                         label="Sign-in attempts"

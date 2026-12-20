@@ -3,6 +3,7 @@ use laravel::prelude::*;
 
 use laravel::validation::invalid;
 
+use crate::actions::captcha;
 use crate::models::{
     Accounts, ActivityAction, ActivityLog, EmailSettings, General, Newsletter, Security, Site, SiteConfig, Uploads,
     User,
@@ -34,6 +35,8 @@ pub struct SiteSettingsForm {
     two_factor: bool,
     #[serde(default)]
     passkeys: bool,
+    #[serde(default)]
+    captcha: bool,
     #[serde(default)]
     verification: bool,
     #[serde(default)]
@@ -81,7 +84,10 @@ pub struct SiteSettingsForm {
 pub async fn edit() -> laravel::Result<Page> {
     let config = SiteConfig::load().await?;
 
-    Ok(inertia::render("admin/SiteSettings", props! { config }))
+    Ok(inertia::render(
+        "admin/SiteSettings",
+        props! { config, captchaConfigured => captcha::is_configured() },
+    ))
 }
 
 pub async fn update(Authenticated(admin): Authenticated<User>, request: Request) -> laravel::Result<Redirect> {
@@ -118,6 +124,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             password_history: form.password_history,
             two_factor: form.two_factor,
             passkeys: form.passkeys,
+            captcha: form.captcha,
         },
         email: EmailSettings {
             verification: form.verification,

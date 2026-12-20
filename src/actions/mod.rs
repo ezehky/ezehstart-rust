@@ -4,6 +4,7 @@ pub mod account_lifecycle;
 pub mod announcements;
 pub mod blog;
 pub mod brand_colour;
+pub mod captcha;
 pub mod currencies;
 pub mod data_export;
 pub mod email_campaigns;
