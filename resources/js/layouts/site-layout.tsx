@@ -23,6 +23,9 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
                             <Link href="/blog">Blog</Link>
                         </Button>
                         <Button asChild variant="ghost" size="sm">
+                            <Link href="/careers">Careers</Link>
+                        </Button>
+                        <Button asChild variant="ghost" size="sm">
                             <Link href="/contact">Contact</Link>
                         </Button>
                         {auth.user ? (

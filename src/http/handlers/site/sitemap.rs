@@ -6,7 +6,12 @@ use crate::models::{PolicyType, Post};
 /// Every public page worth a crawl. Each legal page renders whether or not a version is
 /// published, so each is listed; posts only once they are live.
 pub async fn show() -> laravel::Result<Response> {
-    let mut urls = vec![(laravel::url::to("/"), "1.0"), (laravel::url::to("/blog"), "0.8")];
+    let mut urls = vec![
+        (laravel::url::to("/"), "1.0"),
+        (laravel::url::to("/blog"), "0.8"),
+        (laravel::url::to("/careers"), "0.6"),
+        (laravel::url::to("/contact"), "0.6"),
+    ];
     urls.extend(PolicyType::ALL.map(|policy_type| (laravel::url::to(&policy_type.path()), "0.3")));
 
     let slugs: Vec<String> = blog::published().pluck(Post::slug).await?;

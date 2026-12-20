@@ -5,6 +5,8 @@ pub mod admins;
 pub mod announcements;
 pub mod brand_colour;
 pub mod branding;
+pub mod career_order;
+pub mod careers;
 pub mod categories;
 pub mod category_batches;
 pub mod contact_locations;

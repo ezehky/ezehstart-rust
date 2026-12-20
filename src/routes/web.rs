@@ -11,6 +11,7 @@ pub fn routes(route: &mut Router) {
     route.get("/robots.txt", site::robots::show);
     route.get("/sitemap.xml", site::sitemap::show);
     route.get("/blog", site::blog::index);
+    route.get("/careers", site::careers::show);
     route.get("/contact", site::contact::show);
     route.post("/contact", site::enquiries::store);
     // Ahead of the post route, or "feed" would be looked up as a slug...
@@ -307,6 +308,22 @@ fn admin_routes(route: &mut Router) {
     route
         .delete("/enquiries/{enquiry}", admin::enquiries::destroy)
         .middleware(gate("website.enquiries", Full));
+
+    route
+        .get("/careers", admin::careers::index)
+        .middleware(gate("website.careers", View));
+    route
+        .post("/careers", admin::careers::store)
+        .middleware(gate("website.careers", Create));
+    route
+        .put("/careers/order", admin::career_order::update)
+        .middleware(gate("website.careers", Modify));
+    route
+        .put("/careers/{career_opening}", admin::careers::update)
+        .middleware(gate("website.careers", Modify));
+    route
+        .delete("/careers/{career_opening}", admin::careers::destroy)
+        .middleware(gate("website.careers", Full));
 
     route
         .get("/images", library::images::index)

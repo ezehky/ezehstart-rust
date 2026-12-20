@@ -1,4 +1,5 @@
 pub mod blog;
+pub mod careers;
 pub mod contact;
 pub mod enquiries;
 pub mod home;
