@@ -5,8 +5,9 @@ use laravel::http::client::{self, PendingRequest};
 use serde_json::{Value, json};
 
 use super::{
-    Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, Verification, body_key, error_message, keys, major,
-    minor_from, same_secret, text, unreachable,
+    Bank, Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, SubaccountDetails, VendorSubaccount,
+    Verification, bank_list, body_key, error_message, keys, major, minor_from, platform_percent, same_secret, text,
+    unreachable,
 };
 use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
 
@@ -32,7 +33,7 @@ async fn send(request: PendingRequest) -> Outcome<Value> {
 }
 
 pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
-    let data = send(api().post("/payments").json(json!({
+    let mut body = json!({
         "tx_ref": checkout.reference,
         "amount": major(checkout.amount),
         "currency": checkout.currency,
@@ -40,8 +41,12 @@ pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
         "customer": { "email": checkout.email, "name": checkout.name },
         "customizations": { "title": laravel::config().app.name, "description": checkout.description },
         "meta": { "transaction_reference": checkout.reference },
-    })))
-    .await?;
+    });
+    if let Some(subaccount) = checkout.split {
+        body["subaccounts"] = json!([{ "id": subaccount.subaccount_code }]);
+    }
+
+    let data = send(api().post("/payments").json(body)).await?;
 
     match data["link"].as_str() {
         Some(url) if !url.is_empty() => Ok(Opened {
@@ -170,4 +175,81 @@ pub fn parse_webhook(body: &[u8], payload: &Value) -> ParsedWebhook {
         },
         reference: text(&payload["data"]["tx_ref"]).or_else(|| text(&payload["data"]["txRef"])),
     }
+}
+
+/// Where the site's payees bank, from the home country on the Payments screen.
+async fn country() -> String {
+    let country = match crate::models::SiteConfig::load().await {
+        Ok(config) => config.payments.home_country.trim().to_uppercase(),
+        Err(_) => String::new(),
+    };
+
+    if country.len() == 2 { country } else { "NG".to_owned() }
+}
+
+pub async fn banks() -> Outcome<Vec<Bank>> {
+    let data = send(
+        api()
+            .get("/banks/{country}")
+            .url_parameters([("country", country().await.as_str())]),
+    )
+    .await?;
+
+    Ok(bank_list(&data, |_| true))
+}
+
+/// `split_value` is the site's share as a fraction; Flutterwave settles the rest to the subaccount.
+fn subaccount_body(subaccount: &SubaccountDetails) -> Value {
+    let mut body = json!({
+        "account_bank": subaccount.bank_code,
+        "account_number": subaccount.account_number,
+        "business_name": subaccount.business_name,
+        "split_type": "percentage",
+        "split_value": platform_percent(subaccount) / 100.0,
+    });
+    if let Some(email) = subaccount.contact_email.as_deref().filter(|email| !email.is_empty()) {
+        body["business_email"] = json!(email);
+    }
+
+    body
+}
+
+pub async fn create_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
+    let mut body = subaccount_body(subaccount);
+    body["business_mobile"] = json!(subaccount.contact_phone.clone().unwrap_or_default());
+    body["country"] = json!(country().await);
+
+    let data = send(api().post("/subaccounts").json(body)).await?;
+
+    Ok(VendorSubaccount {
+        subaccount_code: text(&data["subaccount_id"]).ok_or("Flutterwave did not return a subaccount id.")?,
+        vendor_record_id: text(&data["id"]),
+        account_name: text(&data["full_name"]),
+        bank_name: text(&data["bank_name"]),
+    })
+}
+
+/// Flutterwave updates by its numeric id, and may answer with only a message; the code a
+/// checkout names never changes, so what is on file stands in.
+pub async fn update_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
+    let Some(record_id) = subaccount.vendor_record_id.as_deref() else {
+        return Err(
+            "Flutterwave never returned a record id for this subaccount, so it cannot be updated there.".into(),
+        );
+    };
+
+    let data = send(
+        api()
+            .put("/subaccounts/{id}")
+            .url_parameters([("id", record_id)])
+            .json(subaccount_body(subaccount)),
+    )
+    .await?;
+
+    Ok(VendorSubaccount {
+        subaccount_code: text(&data["subaccount_id"]).unwrap_or_else(|| subaccount.subaccount_code.clone()),
+        vendor_record_id: text(&data["id"]).or_else(|| subaccount.vendor_record_id.clone()),
+        account_name: text(&data["full_name"]).or_else(|| subaccount.account_name.clone()),
+        bank_name: text(&data["bank_name"]).or_else(|| subaccount.bank_name.clone()),
+    })
 }

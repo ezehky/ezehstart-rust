@@ -35,6 +35,7 @@ import {
     Receipt,
     Settings,
     ShieldCheck,
+    Split,
     Tags,
     Trash2,
     User as UserIcon,
@@ -79,6 +80,7 @@ const adminNavigation: NavItem[] = [
     { title: 'Payments', href: '/app-splash/payments', icon: CreditCard, gate: 'finance.payments' },
     { title: 'Subscriptions', href: '/app-splash/subscriptions', icon: Repeat, gate: 'finance.subscriptions' },
     { title: 'Plans', href: '/app-splash/subscription-plans', icon: Layers, gate: 'finance.subscriptions' },
+    { title: 'Subaccounts', href: '/app-splash/subaccounts', icon: Split, gate: 'finance.subaccounts' },
     { title: 'Newsletter', href: '/app-splash/newsletter', icon: Mail, gate: 'users.newsletter' },
     { title: 'Campaigns', href: '/app-splash/campaigns', icon: MailPlus, gate: 'marketing.campaigns' },
     {

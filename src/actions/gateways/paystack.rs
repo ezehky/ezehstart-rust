@@ -7,8 +7,9 @@ use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
 use super::{
-    Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubscriptionEvent, SubscriptionEventKind,
-    SubscriptionLookup, SubscriptionState, SyncedPlan, Verification, body_key, error_message, keys, text, unreachable,
+    Bank, Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubaccountDetails,
+    SubscriptionEvent, SubscriptionEventKind, SubscriptionLookup, SubscriptionState, SyncedPlan, VendorSubaccount,
+    Verification, bank_list, body_key, error_message, keys, platform_percent, text, unreachable,
 };
 use crate::models::{PaymentVendor, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
@@ -49,6 +50,9 @@ pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
     // With a plan on it, Paystack starts the subscription itself once the charge succeeds...
     if let Some(plan) = checkout.plan {
         body["plan"] = json!(plan);
+    }
+    if let Some(subaccount) = checkout.split {
+        body["subaccount"] = json!(subaccount.subaccount_code);
     }
 
     let data = send(api().post("/transaction/initialize").json(body)).await?;
@@ -278,4 +282,51 @@ pub fn parse_subscription_event(event_name: &str, payload: &Value) -> Option<Sub
         }),
         _ => None,
     }
+}
+
+pub async fn banks(currency: &str) -> Outcome<Vec<Bank>> {
+    let data = send(api().get("/bank").query([("currency", currency), ("perPage", "100")])).await?;
+
+    Ok(bank_list(&data, |bank| bank["active"].as_bool() != Some(false)))
+}
+
+/// `percentage_charge` is the site's share; Paystack settles the rest to the subaccount.
+fn subaccount_body(subaccount: &SubaccountDetails) -> Value {
+    json!({
+        "business_name": subaccount.business_name,
+        "settlement_bank": subaccount.bank_code,
+        "account_number": subaccount.account_number,
+        "percentage_charge": platform_percent(subaccount),
+        "description": subaccount.description,
+        "primary_contact_email": subaccount.contact_email,
+        "primary_contact_phone": subaccount.contact_phone,
+    })
+}
+
+pub async fn create_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
+    from_subaccount(send(api().post("/subaccount").json(subaccount_body(subaccount))).await?)
+}
+
+pub async fn update_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
+    let mut body = subaccount_body(subaccount);
+    body["active"] = json!(subaccount.is_active);
+
+    from_subaccount(
+        send(
+            api()
+                .put("/subaccount/{code}")
+                .url_parameters([("code", subaccount.subaccount_code.as_str())])
+                .json(body),
+        )
+        .await?,
+    )
+}
+
+fn from_subaccount(data: Value) -> Outcome<VendorSubaccount> {
+    Ok(VendorSubaccount {
+        subaccount_code: text(&data["subaccount_code"]).ok_or("Paystack did not return a subaccount code.")?,
+        vendor_record_id: text(&data["id"]),
+        account_name: text(&data["account_name"]),
+        bank_name: text(&data["settlement_bank"]),
+    })
 }

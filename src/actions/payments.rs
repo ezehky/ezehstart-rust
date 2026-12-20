@@ -16,12 +16,12 @@ use laravel::queue::{Queueable, job};
 use laravel::validation::invalid;
 use serde_json::{Map, Value, json};
 
-use crate::actions::gateways::{self, Checkout, Outcome};
+use crate::actions::gateways::{self, Checkout, Outcome, SubaccountDetails};
 use crate::actions::ledger::{self, NewTransaction};
-use crate::actions::{currencies, refunds, subscriptions};
+use crate::actions::{currencies, refunds, subaccounts, subscriptions};
 use crate::events::{PaymentFailed, PaymentNeedsReview, PaymentSucceeded};
 use crate::models::{
-    ActivityAction, ActivityLog, ChargeType, PaymentVendor, PaymentWebhook, SiteConfig, Transaction,
+    ActivityAction, ActivityLog, ChargeType, PaymentSubaccount, PaymentVendor, PaymentWebhook, SiteConfig, Transaction,
     TransactionGateway, TransactionGroup, TransactionMeta, TransactionStatus, TransactionVia, TransactionWallet, User,
     WebhookStatus, WebhookTopic,
 };
@@ -39,14 +39,30 @@ pub struct Started {
 /// Direct type and the None wallet; the processing fee goes on top of it as its own charge
 /// row. A deposit is left alone: its amount is what lands in the wallet, and a balance is a
 /// sum of amounts.
+///
+/// `subaccount` splits the payment with a payee: the vendor settles the payee's share to it and
+/// the rest to the site. It is checked before anything is written, and a wallet deposit is
+/// never split, since the whole amount has to land in the wallet.
 pub async fn checkout(
     user: &User,
     vendor: PaymentVendor,
     mut entry: NewTransaction,
+    subaccount: Option<&PaymentSubaccount>,
 ) -> laravel::Result<Outcome<Started>> {
     if !gateways::is_available(vendor) {
         return Ok(Err("That payment method is not available right now.".into()));
     }
+
+    if let Some(subaccount) = subaccount {
+        if let Some(reason) = subaccounts::usable_with(subaccount, vendor).await? {
+            return Ok(Err(reason));
+        }
+
+        if entry.wallet == TransactionWallet::Balance {
+            return Ok(Err("A wallet deposit cannot be split with a subaccount.".into()));
+        }
+    }
+    let split = subaccount.map(SubaccountDetails::from);
 
     if entry.amount == 0 {
         return Ok(Err("The amount must be more than zero.".into()));
@@ -75,6 +91,7 @@ pub async fn checkout(
             vendor,
             currency: Some(currency.clone()),
             expires_at: Some(laravel::now().plus(i64::from(expires_in_minutes).minutes()).timestamp()),
+            payment_subaccount_id: subaccount.map(|subaccount| subaccount.id),
         })
         .await?;
 
@@ -96,6 +113,7 @@ pub async fn checkout(
             cancel_url: callback_url(vendor, &transaction.reference, true),
             expires_in_minutes,
             plan: None,
+            split: split.as_ref(),
         },
     )
     .await;

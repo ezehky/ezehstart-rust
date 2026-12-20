@@ -457,6 +457,7 @@ pub async fn subscribe(
             cancel_url: payments::callback_url(vendor, &transaction.reference, true),
             expires_in_minutes,
             plan: Some(&vendor_plan.vendor_plan_id),
+            split: None,
         },
     )
     .await;

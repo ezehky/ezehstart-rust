@@ -52,7 +52,7 @@ pub use notification::{
     Notification, NotificationFactory, NotificationKind, NotificationPreference, NotificationTopic, NotificationType,
     NotificationTypeFactory,
 };
-pub use payment::{PaymentVendor, PaymentWebhook, TransactionGateway, WebhookStatus, WebhookTopic};
+pub use payment::{PaymentSubaccount, PaymentVendor, PaymentWebhook, TransactionGateway, WebhookStatus, WebhookTopic};
 pub use policy::{Policy, PolicyFactory, PolicyStatus, PolicyType, UserConsent};
 pub use role::{ADMIN_GATES, GateAccess, GateMap, Role, RoleFactory, full_gates};
 pub use site_setting::{

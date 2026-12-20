@@ -91,7 +91,7 @@ fn money_or_zero(input: Option<&str>) -> Option<u64> {
 }
 
 /// Hundredths of a percent, so "1.5" is 150.
-fn percent(input: Option<&str>) -> Option<u32> {
+pub(crate) fn percent(input: Option<&str>) -> Option<u32> {
     let Some(input) = blank(input) else {
         return Some(0);
     };

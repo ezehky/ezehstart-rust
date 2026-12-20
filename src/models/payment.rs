@@ -1,5 +1,5 @@
 use laravel::db::Json;
-use laravel::model::{BelongsTo, model};
+use laravel::model::{BelongsTo, HasMany, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -77,6 +77,44 @@ impl PaymentVendor {
     pub fn bills_subscriptions(self) -> bool {
         matches!(self, PaymentVendor::Paystack | PaymentVendor::Stripe)
     }
+
+    /// The vendors a checkout can be split through, each holding its own subaccounts.
+    pub const SPLITTERS: [PaymentVendor; 3] = [
+        PaymentVendor::Paystack,
+        PaymentVendor::Flutterwave,
+        PaymentVendor::Monnify,
+    ];
+
+    pub fn splits_payments(self) -> bool {
+        Self::SPLITTERS.contains(&self)
+    }
+}
+
+/// A payee a checkout can be split with. Our copy of what the vendor answered: the code is the
+/// vendor's, and the bank details are what was sent to it.
+#[model]
+pub struct PaymentSubaccount {
+    pub id: u64,
+    pub vendor: PaymentVendor,
+    pub business_name: String,
+    pub description: Option<String>,
+    pub subaccount_code: String,
+    pub vendor_record_id: Option<String>,
+    pub bank_code: String,
+    pub bank_name: Option<String>,
+    pub account_number: String,
+    pub account_name: Option<String>,
+    pub contact_email: Option<String>,
+    pub contact_phone: Option<String>,
+    pub currency: String,
+    /// The site's share in hundredths of a percent; the payee settles the rest.
+    pub platform_bps: u32,
+    pub is_active: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[has_many]
+    pub gateways: HasMany<TransactionGateway>,
 }
 
 #[model]
@@ -96,6 +134,8 @@ pub struct TransactionGateway {
     pub expires_at: Option<Timestamp>,
     pub paid_at: Option<Timestamp>,
     pub verified_at: Option<Timestamp>,
+    /// The payee the checkout was split with, if any.
+    pub payment_subaccount_id: Option<u64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

@@ -36,7 +36,7 @@ pub async fn store(Authenticated(user): Authenticated<User>, request: Request) -
 
     let entry = NewTransaction::credit(user.id, TransactionGroup::Deposit, amount, "Wallet top-up");
 
-    match payments::checkout(&user, vendor, entry).await? {
+    match payments::checkout(&user, vendor, entry, None).await? {
         Ok(started) => inertia::location(&started.url),
         Err(reason) => invalid!(amount => reason),
     }

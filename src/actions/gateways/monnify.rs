@@ -6,8 +6,9 @@ use laravel::http::client::{self, PendingRequest};
 use serde_json::{Value, json};
 
 use super::{
-    Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, Verification, body_key, cached_token,
-    error_message, keys, major, minor_from, take, text, unreachable,
+    Bank, Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, SubaccountDetails, VendorSubaccount,
+    Verification, bank_list, body_key, cached_token, error_message, keys, major, minor_from, payee_percent, take, text,
+    unreachable,
 };
 use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
 
@@ -61,11 +62,7 @@ async fn send(request: PendingRequest) -> Outcome<Value> {
 }
 
 pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
-    let data = send(
-        api()
-            .await?
-            .post("/api/v1/merchant/transactions/init-transaction")
-            .json(json!({
+    let mut body = json!({
                 "amount": major(checkout.amount),
                 "customerName": checkout.name,
                 "customerEmail": checkout.email,
@@ -75,7 +72,22 @@ pub async fn initialize(checkout: &Checkout<'_>) -> Outcome<Opened> {
                 "contractCode": keys().monnify_contract_code.unwrap_or_default(),
                 "redirectUrl": checkout.callback_url,
                 "paymentMethods": ["CARD", "ACCOUNT_TRANSFER", "USSD"],
-            })),
+    });
+    // Monnify counts the split from the payee's side: splitPercentage is what the payee gets.
+    if let Some(subaccount) = checkout.split {
+        body["incomeSplitConfig"] = json!([{
+            "subAccountCode": subaccount.subaccount_code,
+            "feePercentage": 0,
+            "splitPercentage": payee_percent(subaccount),
+            "feeBearer": false,
+        }]);
+    }
+
+    let data = send(
+        api()
+            .await?
+            .post("/api/v1/merchant/transactions/init-transaction")
+            .json(body),
     )
     .await?;
 
@@ -196,4 +208,49 @@ pub fn parse_webhook(body: &[u8], payload: &Value) -> ParsedWebhook {
             .or_else(|| text(&data["paymentReference"]))
             .or_else(|| text(&data["transactionReference"])),
     }
+}
+
+pub async fn banks() -> Outcome<Vec<Bank>> {
+    let data = send(api().await?.get("/api/v1/banks")).await?;
+
+    Ok(bank_list(&data, |_| true))
+}
+
+fn subaccount_body(subaccount: &SubaccountDetails) -> Value {
+    json!({
+        "currencyCode": subaccount.currency.to_uppercase(),
+        "bankCode": subaccount.bank_code,
+        "accountNumber": subaccount.account_number,
+        "email": subaccount.contact_email.clone().unwrap_or_default(),
+        "defaultSplitPercentage": payee_percent(subaccount),
+    })
+}
+
+/// Monnify creates sub-accounts in a batch, so one goes out as a list of one and comes back so.
+pub async fn create_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
+    let data = send(
+        api()
+            .await?
+            .post("/api/v1/sub-accounts")
+            .json(json!([subaccount_body(subaccount)])),
+    )
+    .await?;
+
+    from_subaccount(&data[0])
+}
+
+pub async fn update_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
+    let mut body = subaccount_body(subaccount);
+    body["subAccountCode"] = json!(subaccount.subaccount_code);
+
+    from_subaccount(&send(api().await?.put("/api/v1/sub-accounts").json(body)).await?)
+}
+
+fn from_subaccount(data: &Value) -> Outcome<VendorSubaccount> {
+    Ok(VendorSubaccount {
+        subaccount_code: text(&data["subAccountCode"]).ok_or("Monnify did not return a sub-account code.")?,
+        vendor_record_id: None,
+        account_name: text(&data["accountName"]),
+        bank_name: text(&data["bankName"]),
+    })
 }

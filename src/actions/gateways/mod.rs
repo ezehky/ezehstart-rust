@@ -16,7 +16,9 @@ use laravel::time::Timestamp;
 use serde_json::Value;
 
 use crate::config::services::PaymentKeys;
-use crate::models::{PaymentVendor, SubscriptionInterval, SubscriptionStatus, TransactionStatus, WebhookTopic};
+use crate::models::{
+    PaymentSubaccount, PaymentVendor, SubscriptionInterval, SubscriptionStatus, TransactionStatus, WebhookTopic,
+};
 
 /// A vendor's refusal or an unreachable vendor, worded for the person who'll read it.
 pub type Outcome<T> = Result<T, String>;
@@ -35,6 +37,122 @@ pub struct Checkout<'a> {
     pub expires_in_minutes: u32,
     /// The vendor's plan or price id when the checkout starts a subscription.
     pub plan: Option<&'a str>,
+    /// The payee the vendor settles its share to; `payments::checkout` has already checked it
+    /// belongs to this vendor.
+    pub split: Option<&'a SubaccountDetails>,
+}
+
+/// A subaccount as the drivers send it. `subaccount_code` is empty until the vendor has made
+/// one; everything else is what the vendor is told.
+#[derive(Clone, Debug, Default)]
+pub struct SubaccountDetails {
+    pub vendor: PaymentVendor,
+    pub business_name: String,
+    pub description: Option<String>,
+    pub subaccount_code: String,
+    pub vendor_record_id: Option<String>,
+    pub bank_code: String,
+    pub bank_name: Option<String>,
+    pub account_number: String,
+    pub account_name: Option<String>,
+    pub contact_email: Option<String>,
+    pub contact_phone: Option<String>,
+    pub currency: String,
+    pub platform_bps: u32,
+    pub is_active: bool,
+}
+
+impl From<&PaymentSubaccount> for SubaccountDetails {
+    fn from(subaccount: &PaymentSubaccount) -> Self {
+        SubaccountDetails {
+            vendor: subaccount.vendor,
+            business_name: subaccount.business_name.clone(),
+            description: subaccount.description.clone(),
+            subaccount_code: subaccount.subaccount_code.clone(),
+            vendor_record_id: subaccount.vendor_record_id.clone(),
+            bank_code: subaccount.bank_code.clone(),
+            bank_name: subaccount.bank_name.clone(),
+            account_number: subaccount.account_number.clone(),
+            account_name: subaccount.account_name.clone(),
+            contact_email: subaccount.contact_email.clone(),
+            contact_phone: subaccount.contact_phone.clone(),
+            currency: subaccount.currency.clone(),
+            platform_bps: subaccount.platform_bps,
+            is_active: subaccount.is_active,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Bank {
+    pub code: String,
+    pub name: String,
+}
+
+/// What the vendor answered for a subaccount it created or changed.
+pub struct VendorSubaccount {
+    pub subaccount_code: String,
+    pub vendor_record_id: Option<String>,
+    pub account_name: Option<String>,
+    pub bank_name: Option<String>,
+}
+
+/// The site's share as a percentage, as the vendors write it: 1250 becomes 12.5.
+fn platform_percent(subaccount: &SubaccountDetails) -> f64 {
+    f64::from(subaccount.platform_bps.min(10_000)) / 100.0
+}
+
+/// What the payee keeps, for the vendors that count the split from the payee's side.
+fn payee_percent(subaccount: &SubaccountDetails) -> f64 {
+    f64::from(10_000 - subaccount.platform_bps.min(10_000)) / 100.0
+}
+
+/// The banks a subaccount on this vendor can be settled to, in the currency given.
+pub async fn banks(vendor: PaymentVendor, currency: &str) -> Outcome<Vec<Bank>> {
+    match vendor {
+        PaymentVendor::Paystack => paystack::banks(currency).await,
+        PaymentVendor::Flutterwave => flutterwave::banks().await,
+        PaymentVendor::Monnify => monnify::banks().await,
+        _ => Err(no_subaccounts(vendor)),
+    }
+}
+
+pub async fn create_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
+    match subaccount.vendor {
+        PaymentVendor::Paystack => paystack::create_subaccount(subaccount).await,
+        PaymentVendor::Flutterwave => flutterwave::create_subaccount(subaccount).await,
+        PaymentVendor::Monnify => monnify::create_subaccount(subaccount).await,
+        vendor => Err(no_subaccounts(vendor)),
+    }
+}
+
+pub async fn update_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
+    match subaccount.vendor {
+        PaymentVendor::Paystack => paystack::update_subaccount(subaccount).await,
+        PaymentVendor::Flutterwave => flutterwave::update_subaccount(subaccount).await,
+        PaymentVendor::Monnify => monnify::update_subaccount(subaccount).await,
+        vendor => Err(no_subaccounts(vendor)),
+    }
+}
+
+fn no_subaccounts(vendor: PaymentVendor) -> String {
+    format!("{} has no subaccounts.", vendor.label())
+}
+
+/// The vendor's bank list as `Bank`s, leaving out entries with no code.
+fn bank_list(items: &Value, active: impl Fn(&Value) -> bool) -> Vec<Bank> {
+    items
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|bank| active(bank))
+        .filter_map(|bank| {
+            Some(Bank {
+                code: text(&bank["code"])?,
+                name: text(&bank["name"]).unwrap_or_default(),
+            })
+        })
+        .collect()
 }
 
 pub struct Opened {
@@ -206,6 +324,13 @@ pub fn available() -> Vec<PaymentVendor> {
 pub async fn initialize(vendor: PaymentVendor, checkout: &Checkout<'_>) -> Outcome<Opened> {
     if checkout.plan.is_some() && !vendor.bills_subscriptions() {
         return Err(format!("{} doesn't bill subscriptions.", vendor.label()));
+    }
+
+    if checkout
+        .split
+        .is_some_and(|subaccount| subaccount.vendor != vendor || !vendor.splits_payments())
+    {
+        return Err(format!("{} cannot split this payment.", vendor.label()));
     }
 
     match vendor {

@@ -32,6 +32,7 @@ pub mod reauthentication;
 pub mod refunds;
 pub mod rich_text;
 pub mod social_accounts;
+pub mod subaccounts;
 pub mod subscription_plans;
 pub mod subscriptions;
 pub mod two_factor;

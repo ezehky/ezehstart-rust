@@ -548,6 +548,22 @@ fn admin_routes(route: &mut Router) {
         .middleware(gate("finance.subscriptions", Modify));
 
     route
+        .get("/subaccounts", admin::subaccounts::index)
+        .middleware(gate("finance.subaccounts", View));
+    route
+        .get("/subaccounts/banks", admin::subaccount_banks::index)
+        .middleware(gate("finance.subaccounts", Create));
+    route
+        .post("/subaccounts", admin::subaccounts::store)
+        .middleware(gate("finance.subaccounts", Create));
+    route
+        .put("/subaccounts/{payment_subaccount}", admin::subaccounts::update)
+        .middleware(gate("finance.subaccounts", Modify));
+    route
+        .delete("/subaccounts/{payment_subaccount}", admin::subaccounts::destroy)
+        .middleware(gate("finance.subaccounts", Full));
+
+    route
         .get("/currencies", admin::currencies::index)
         .middleware(gate("config.currencies", View));
     route

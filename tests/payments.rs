@@ -306,6 +306,7 @@ async fn a_purchase_carries_the_vendor_fee_as_its_own_charge(_app: Application) 
             wallet: TransactionWallet::None,
             ..NewTransaction::debit(member.id, TransactionGroup::Purchase, 100_000, "Order #1")
         },
+        None,
     )
     .await?
     .expect("opened");
@@ -322,6 +323,7 @@ async fn a_purchase_carries_the_vendor_fee_as_its_own_charge(_app: Application) 
         &member,
         PaymentVendor::Paystack,
         NewTransaction::credit(member.id, TransactionGroup::Deposit, 100_000, "Top-up"),
+        None,
     )
     .await?
     .expect("opened");

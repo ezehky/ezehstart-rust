@@ -70,6 +70,7 @@ pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("finance.transactions", "Transactions"),
     ("finance.payments", "Payments"),
     ("finance.subscriptions", "Subscriptions"),
+    ("finance.subaccounts", "Subaccounts"),
 ];
 
 pub fn full_gates() -> GateMap {

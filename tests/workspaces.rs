@@ -270,6 +270,7 @@ async fn every_screen_renders_its_page(app: Application) -> laravel::Result<()> 
         ("/app-splash/settings/raw", "admin/RawConfig"),
         ("/app-splash/enquiries", "admin/enquiries/Index"),
         ("/app-splash/careers", "admin/Careers"),
+        ("/app-splash/subaccounts", "admin/Subaccounts"),
         ("/app-splash/email-delivery", "admin/email/Delivery"),
         ("/app-splash/email-senders", "admin/email/Senders"),
         ("/app-splash/newsletter", "admin/Newsletter"),

@@ -356,6 +356,9 @@ impl Newsletter {
 #[serde(default)]
 pub struct Payments {
     pub fees: std::collections::BTreeMap<String, FeeTerms>,
+    /// ISO 3166 alpha-2 code of the country the site trades from. Flutterwave lists the banks
+    /// of this country for a subaccount; empty means Nigeria.
+    pub home_country: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
