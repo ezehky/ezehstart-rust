@@ -420,6 +420,9 @@ pub struct Security {
     pub social_sign_in: bool,
     /// Providers switched off here while their keys stay in `.env`.
     pub social_providers_off: Vec<SocialProvider>,
+    /// Days of audit trail kept. Zero keeps it forever, and is the default: throwing an audit
+    /// trail away is a decision somebody makes, not something an install does by itself.
+    pub activity_log_retention_days: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -647,6 +650,21 @@ impl Default for Security {
             email_code_sign_in: true,
             social_sign_in: false,
             social_providers_off: Vec::new(),
+            activity_log_retention_days: 0,
+        }
+    }
+}
+
+impl Security {
+    pub const RETENTION_MIN_DAYS: u32 = 30;
+    pub const RETENTION_MAX_DAYS: u32 = 3650;
+
+    /// The window the nightly prune uses, or `None` while the trail is kept forever. A value
+    /// written outside the form is held inside the bounds the form allows.
+    pub fn activity_log_retention(&self) -> Option<u32> {
+        match self.activity_log_retention_days {
+            0 => None,
+            days => Some(days.clamp(Self::RETENTION_MIN_DAYS, Self::RETENTION_MAX_DAYS)),
         }
     }
 }

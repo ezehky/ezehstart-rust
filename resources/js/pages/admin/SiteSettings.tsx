@@ -18,6 +18,7 @@ interface SiteConfig {
         login_max_attempts: number;
         login_decay_seconds: number;
         password_history: number;
+        activity_log_retention_days: number;
         two_factor: boolean;
         passkeys: boolean;
         captcha: boolean;
@@ -271,6 +272,21 @@ export default function SiteSettings({
                                             min={0}
                                             max={24}
                                             defaultValue={config.security.password_history}
+                                        />
+                                    </Field>
+                                    <Field
+                                        label="Keep activity for (days)"
+                                        htmlFor="activity_log_retention_days"
+                                        error={errors.activity_log_retention_days}
+                                        hint="Older activity log entries are deleted nightly. 0 keeps everything; otherwise 30 to 3650."
+                                    >
+                                        <Input
+                                            id="activity_log_retention_days"
+                                            name="activity_log_retention_days"
+                                            type="number"
+                                            min={0}
+                                            max={3650}
+                                            defaultValue={config.security.activity_log_retention_days}
                                         />
                                     </Field>
                                 </div>

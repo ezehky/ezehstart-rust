@@ -31,6 +31,8 @@ pub struct SiteSettingsForm {
     login_decay_seconds: u32,
     #[validate(required, between(0, 24))]
     password_history: u32,
+    #[validate(required, between(0, 3650))]
+    activity_log_retention_days: u32,
     #[serde(default)]
     two_factor: bool,
     #[serde(default)]
@@ -120,6 +122,10 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
         contact_locations: original.site.contact_locations.clone(),
     };
 
+    if (1..Security::RETENTION_MIN_DAYS).contains(&form.activity_log_retention_days) {
+        invalid!(activity_log_retention_days => "Keep at least 30 days of activity, or 0 to keep it all.");
+    }
+
     if !site.measurement_id.is_empty() && site.measurement_id().is_none() {
         invalid!(measurement_id => "A Google Analytics 4 measurement ID looks like G-XXXXXXXXXX.");
     }
@@ -137,6 +143,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             login_max_attempts: form.login_max_attempts,
             login_decay_seconds: form.login_decay_seconds,
             password_history: form.password_history,
+            activity_log_retention_days: form.activity_log_retention_days,
             two_factor: form.two_factor,
             passkeys: form.passkeys,
             captcha: form.captcha,

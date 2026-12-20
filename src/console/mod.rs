@@ -1,4 +1,5 @@
 mod accounts;
+mod activity;
 mod blog;
 mod email;
 mod inspire;
@@ -9,8 +10,15 @@ use laravel::schedule::{self, Schedule};
 
 /// The deletion warnings go out before the sweep, in the same morning, so nobody is told
 /// their account goes tomorrow by a run that then deletes it.
+///
+/// Audit retention runs first, so the entries the account sweeps write are never the ones it
+/// prunes.
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
+    schedule
+        .command("activity:prune-logs")
+        .daily_at("07:45")
+        .without_overlapping();
     schedule
         .command("account:send-deletion-reminders")
         .daily_at("08:00")
