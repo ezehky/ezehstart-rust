@@ -351,3 +351,64 @@ async fn an_anonymized_account_loses_its_keys(app: Application) -> laravel::Resu
 
     Ok(())
 }
+
+#[laravel::test(app = app)]
+async fn a_passkey_alone_opens_an_account_that_then_signs_in_with_it(app: Application) -> laravel::Result<()> {
+    let mut key = SoftKey::new();
+    let details = json!({ "name": "Ada", "email": "ada@example.test", "agreed_to_terms": true });
+
+    let challenge = app.post("/register/passkey-challenges").json(details.clone()).await;
+    challenge.assert_ok();
+    let credential = key.register(&challenge.json());
+
+    let mut answer = details.clone();
+    answer["credential"] = credential.into();
+    app.post("/register/passkey")
+        .with_cookies_from(&challenge)
+        .from("/register")
+        .json(answer)
+        .await
+        .assert_redirect_to("/email/verify")
+        .assert_authenticated();
+
+    let user = User::first_where(User::email.eq("ada@example.test")).await?.expect("account created");
+    assert!(!user.has_password());
+    assert_eq!(Passkey::query().first_or_fail().await?.user_id, user.id);
+
+    app.post("/logout").acting_as(&user).await;
+    sign_in(&app, &mut key).await.assert_authenticated_as(&user);
+
+    Ok(())
+}
+
+#[laravel::test(app = app)]
+async fn an_answer_for_another_address_creates_nothing(app: Application) -> laravel::Result<()> {
+    let mut key = SoftKey::new();
+
+    let challenge = app
+        .post("/register/passkey-challenges")
+        .json(json!({ "name": "Ada", "email": "ada@example.test", "agreed_to_terms": true }))
+        .await;
+    let credential = key.register(&challenge.json());
+
+    app.post("/register/passkey")
+        .with_cookies_from(&challenge)
+        .from("/register")
+        .json(json!({ "name": "Ada", "email": "eve@example.test", "agreed_to_terms": true, "credential": credential }))
+        .await
+        .assert_invalid(&["passkey"]);
+
+    app.assert_database_count("users", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test(app = app)]
+async fn passkey_sign_up_needs_its_details_first(app: Application) -> laravel::Result<()> {
+    app.post("/register/passkey-challenges")
+        .json(json!({ "name": "Ada", "email": "not-an-address" }))
+        .await
+        .assert_invalid(&["email", "agreed_to_terms"]);
+
+    Ok(())
+}

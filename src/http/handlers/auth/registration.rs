@@ -46,6 +46,7 @@ pub async fn create() -> laravel::Result<Page> {
             policies,
             socialProviders => social_accounts::buttons(&config),
             codeSignIn => config.security.email_code_sign_in,
+            passkeys => config.security.passkeys,
         },
     ))
 }

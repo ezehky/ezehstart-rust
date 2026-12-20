@@ -44,6 +44,8 @@ pub fn routes(route: &mut Router) {
         route.post("/login/code/verify", auth::code_sign_in_verifications::store);
         route.get("/register", auth::registration::create);
         route.post("/register", auth::registration::store);
+        route.post("/register/passkey-challenges", auth::passkey_signup_challenges::store);
+        route.post("/register/passkey", auth::passkey_registrations::store);
         route.get("/forgot-password", auth::password_reset::create);
         route.post("/forgot-password", auth::password_reset::store);
         route.get("/reset-password", auth::password_reset::edit);

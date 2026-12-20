@@ -1,6 +1,8 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
+import { Fingerprint } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
-import { Field } from '@/components/field';
+import { Field, InputError } from '@/components/field';
 import { Turnstile } from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -9,15 +11,18 @@ import { Label } from '@/components/ui/label';
 import { ConsentLabel } from '@/components/consent-label';
 import { type SocialProvider, SocialSignIn } from '@/components/social-sign-in';
 import AuthLayout from '@/layouts/auth-layout';
+import { browserSupportsWebAuthn, ChallengeRefused, explainPasskeyError, registrationCredential } from '@/lib/passkeys';
 
 export default function Register({
     policies,
     socialProviders,
     codeSignIn,
+    passkeys,
 }: {
     policies: { title: string; href: string }[];
     socialProviders: SocialProvider[];
     codeSignIn: boolean;
+    passkeys: boolean;
 }) {
     return (
         <AuthLayout title="Create an account" description="It takes less than a minute.">
@@ -79,6 +84,8 @@ export default function Register({
                             Create account
                         </Button>
 
+                        {passkeys && <PasskeySignUp />}
+
                         {codeSignIn && (
                             <Link href="/login/code" className="text-center text-sm text-primary hover:underline">
                                 Rather not have a password? Sign up with an email code
@@ -95,5 +102,70 @@ export default function Register({
                 )}
             </Form>
         </AuthLayout>
+    );
+}
+
+/**
+ * Swaps the password for a key made on this device: the rest of the form (name, address,
+ * consent, captcha) is read from the same fields. The password fields are left empty.
+ */
+function PasskeySignUp() {
+    const [supported, setSupported] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => setSupported(browserSupportsWebAuthn()), []);
+
+    if (!supported) {
+        return null;
+    }
+
+    const signUp = async (form: HTMLFormElement | null) => {
+        if (!form) {
+            return;
+        }
+        const data = new FormData(form);
+        const text = (field: string) => {
+            const value = data.get(field);
+            return typeof value === 'string' ? value : '';
+        };
+        const details = {
+            name: text('name'),
+            email: text('email'),
+            agreed_to_terms: data.has('agreed_to_terms'),
+            captcha: text('captcha'),
+        };
+
+        setBusy(true);
+        setError(null);
+        try {
+            const credential = await registrationCredential('/register/passkey-challenges', details);
+            router.post('/register/passkey', { ...details, credential }, { onFinish: () => setBusy(false) });
+        } catch (failure) {
+            setError(
+                failure instanceof ChallengeRefused
+                    ? (Object.values(failure.errors)[0] ?? 'Please check your details.')
+                    : explainPasskeyError(failure),
+            );
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div className="grid gap-2">
+            <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                disabled={busy}
+                onClick={(event) => signUp(event.currentTarget.form)}
+            >
+                <Fingerprint /> Create it with a passkey instead
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+                No password: your fingerprint, face or device PIN signs you in.
+            </p>
+            <InputError message={error ?? undefined} />
+        </div>
     );
 }

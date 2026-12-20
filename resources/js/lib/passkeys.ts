@@ -8,7 +8,7 @@ import { browserSupportsWebAuthn, startAuthentication, startRegistration } from 
 export { browserSupportsWebAuthn };
 
 /** `fetch` doesn't read the XSRF-TOKEN cookie the way Inertia does, so pass it on by hand. */
-async function challenge(url: string) {
+async function challenge(url: string, body?: Record<string, unknown>) {
     const token = document.cookie
         .split('; ')
         .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
@@ -19,14 +19,36 @@ async function challenge(url: string) {
         credentials: 'same-origin',
         headers: {
             Accept: 'application/json',
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
             ...(token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {}),
         },
+        body: body ? JSON.stringify(body) : undefined,
     });
+    if (response.status === 422) {
+        const { errors } = (await response.json()) as { errors?: Record<string, string[] | string> };
+        throw new ChallengeRefused(errors ?? {});
+    }
     if (!response.ok) {
         throw new Error('challenge');
     }
 
     return response.json();
+}
+
+/** The server turned the details down before any prompt: each field's first message. */
+export class ChallengeRefused extends Error {
+    errors: Record<string, string>;
+
+    constructor(errors: Record<string, string[] | string>) {
+        super('ChallengeRefused');
+        this.name = 'ChallengeRefused';
+        this.errors = Object.fromEntries(
+            Object.entries(errors).map(([field, messages]) => [
+                field,
+                Array.isArray(messages) ? messages[0] : messages,
+            ]),
+        );
+    }
 }
 
 /** A signed sign-in answer, as JSON for the form. */
@@ -37,8 +59,8 @@ export async function signInCredential(challengeUrl: string) {
 }
 
 /** A new key's registration answer, as JSON for the form. */
-export async function registrationCredential(challengeUrl: string) {
-    const optionsJSON = await challenge(challengeUrl);
+export async function registrationCredential(challengeUrl: string, body?: Record<string, unknown>) {
+    const optionsJSON = await challenge(challengeUrl, body);
 
     return JSON.stringify(await startRegistration({ optionsJSON }));
 }

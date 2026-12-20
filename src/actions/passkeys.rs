@@ -21,6 +21,21 @@ use crate::models::{ActivityAction, ActivityLog, Passkey, SiteConfig, User};
 
 const REGISTRATION_KEY: &str = "passkeys.registration";
 const AUTHENTICATION_KEY: &str = "passkeys.authentication";
+const SIGNUP_KEY: &str = "passkeys.signup";
+
+#[derive(Serialize, Deserialize)]
+struct PendingSignup {
+    email: String,
+    handle: Uuid,
+    state: PasskeyRegistration,
+}
+
+/// A key made during sign-up, checked and ready to keep once its account exists.
+pub struct NewKey {
+    credential_id: String,
+    handle: Uuid,
+    credential: String,
+}
 
 #[derive(Serialize, Deserialize)]
 struct PendingRegistration {
@@ -53,7 +68,71 @@ pub async fn registration_options(user: &User, session: &Session) -> laravel::Re
 
     session.put(REGISTRATION_KEY, PendingRegistration { handle, state });
 
-    let mut options = serde_json::to_value(challenge.public_key)?;
+    discoverable(challenge.public_key)
+}
+
+/// The options for a key on an account that doesn't exist yet: sign-up with no password. The
+/// address is kept with the challenge, so an answer for another address creates nothing.
+pub async fn signup_options(name: &str, email: &str, session: &Session) -> laravel::Result<Value> {
+    let handle = Uuid::new_v4();
+    let (challenge, state) = webauthn()
+        .await?
+        .start_passkey_registration(handle, email, name, None)
+        .map_err(failed)?;
+
+    session.put(SIGNUP_KEY, PendingSignup { email: email.to_owned(), handle, state });
+
+    discoverable(challenge.public_key)
+}
+
+/// Check a sign-up answer. `None` for a cancelled prompt, an expired challenge, another
+/// address, or a key already registered here.
+pub async fn finish_signup(session: &Session, email: &str, credential: &str) -> laravel::Result<Option<NewKey>> {
+    let Some(pending) = session.pull::<PendingSignup>(SIGNUP_KEY).filter(|pending| pending.email == email) else {
+        return Ok(None);
+    };
+    let Ok(answer) = serde_json::from_str::<RegisterPublicKeyCredential>(credential) else {
+        return Ok(None);
+    };
+    let key = match webauthn().await?.finish_passkey_registration(&answer, &pending.state) {
+        Ok(key) => key,
+        Err(error) => {
+            tracing::warn!(%error, "passkey sign-up failed");
+            return Ok(None);
+        }
+    };
+
+    let credential_id = URL_SAFE_NO_PAD.encode(key.cred_id());
+    if Passkey::query()
+        .filter(Passkey::credential_id.eq(&credential_id))
+        .exists()
+        .await?
+    {
+        return Ok(None);
+    }
+
+    Ok(Some(NewKey {
+        credential_id,
+        handle: pending.handle,
+        credential: serde_json::to_string(&key)?,
+    }))
+}
+
+/// Keep a sign-up key on the account just made for it.
+pub async fn keep(user: &User, key: NewKey) -> laravel::Result<Passkey> {
+    create!(Passkey {
+        user_id: user.id,
+        name: "Passkey",
+        credential_id: key.credential_id,
+        user_handle: key.handle.to_string(),
+        credential: key.credential,
+    })
+    .await
+}
+
+/// Sign-in offers no address to find a key by, so every key must be discoverable.
+fn discoverable(public_key: impl Serialize) -> laravel::Result<Value> {
+    let mut options = serde_json::to_value(public_key)?;
     options["authenticatorSelection"]["residentKey"] = "required".into();
     options["authenticatorSelection"]["requireResidentKey"] = true.into();
 
