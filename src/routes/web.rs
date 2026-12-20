@@ -44,6 +44,8 @@ pub fn routes(route: &mut Router) {
         route.post("/reset-password", auth::password_reset::update);
         route.get("/two-factor-challenge", auth::two_factor_challenge::create);
         route.post("/two-factor-challenge", auth::two_factor_challenge::store);
+        route.post("/passkey-challenges", auth::passkey_challenges::store);
+        route.post("/passkey-session", auth::passkey_session::store);
     });
 
     // The vendor sends the customer back here; the session may have lapsed during a long checkout...
@@ -134,6 +136,9 @@ fn account_routes(route: &mut Router) {
         route.put("/security/two-factor", account::two_factor::update);
         route.delete("/security/two-factor", account::two_factor::destroy);
         route.post("/security/recovery-codes", account::recovery_codes::store);
+        route.post("/security/passkey-challenges", account::passkey_challenges::store);
+        route.post("/security/passkeys", account::passkeys::store);
+        route.delete("/security/passkeys/{passkey}", account::passkeys::destroy);
         route.put("/currency", account::currency::update);
     });
 }

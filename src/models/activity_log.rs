@@ -33,6 +33,8 @@ pub enum ActivityAction {
     TwoFactorDisable,
     TwoFactorRecoveryUsed,
     TwoFactorRecoveryRegenerate,
+    PasskeyCreate,
+    PasskeyDelete,
     Export,
     PolicyCreate,
     PolicyUpdate,

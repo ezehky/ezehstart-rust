@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::actions::{passwords, two_factor};
-use crate::models::{ActivityAction, ActivityLog, SiteConfig, User, UserTwoFactor};
+use crate::models::{ActivityAction, ActivityLog, Passkey, SiteConfig, User, UserTwoFactor};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -40,7 +40,15 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
         "recoveryCodes": session.get::<Vec<String>>("recoveryCodes"),
     });
 
-    Ok(inertia::render("account/Security", props! { twoFactor => two_factor }))
+    let passkeys = json!({
+        "available": config.security.passkeys,
+        "keys": user.passkeys().latest(Passkey::created_at).get().await?,
+    });
+
+    Ok(inertia::render(
+        "account/Security",
+        props! { twoFactor => two_factor, passkeys },
+    ))
 }
 
 /// Changing the password also signs every other session out, including any an attacker holds.

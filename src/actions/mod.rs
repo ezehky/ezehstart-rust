@@ -17,6 +17,7 @@ pub mod mail_delivery;
 pub mod media_folders;
 pub mod newsletter;
 pub mod one_time_code;
+pub mod passkeys;
 pub mod passwords;
 pub mod payments;
 pub mod policies;

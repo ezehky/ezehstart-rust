@@ -37,6 +37,7 @@ tokio = { version = "1", features = ["fs", "io-util", "macros", "rt"] }
 totp-rs = { version = "6.0.0", features = ["otpauth", "gen_secret"] }
 tracing = "0.1"
 url = "2"
+webauthn-rs = { version = "0.6.3", features = ["danger-allow-state-serialisation", "conditional-ui"] }
 webp = "0.3"
 
 # Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
@@ -45,3 +46,7 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+[dev-dependencies]
+ciborium = "0.2"
+p256 = { version = "0.13", features = ["ecdsa"] }

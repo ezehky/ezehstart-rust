@@ -28,7 +28,10 @@ pub async fn create() -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "auth/Login",
-        props! { canRegister => config.security.registration },
+        props! {
+            canRegister => config.security.registration,
+            passkeys => config.security.passkeys,
+        },
     ))
 }
 

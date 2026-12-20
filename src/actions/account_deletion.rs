@@ -14,7 +14,9 @@ use laravel::{mail, str, url};
 use crate::actions::{image_library, newsletter, video_library};
 use crate::http::handlers::account::deletion_link;
 use crate::mail::{AccountDeletionCancelled, AccountDeletionScheduled};
-use crate::models::{ActivityAction, ActivityLog, SiteConfig, User, UserDeletionReminder, UserProfile, UserStatus};
+use crate::models::{
+    ActivityAction, ActivityLog, Passkey, SiteConfig, User, UserDeletionReminder, UserProfile, UserStatus,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -195,6 +197,8 @@ pub async fn anonymize(mut user: User) -> laravel::Result<()> {
         })
         .await?;
 
+        // A key on somebody's device is a way back in, and its name is theirs.
+        Passkey::query().filter(Passkey::user_id.eq(id)).delete().await?;
         forget_reminders(&user).await?;
         end_sessions(id).await?;
 

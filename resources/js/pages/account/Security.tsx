@@ -1,9 +1,10 @@
 import { Form, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { Fingerprint, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 
-import { Field } from '@/components/field';
+import { Field, InputError } from '@/components/field';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import WorkspaceLayout, { useWorkspacePrefix } from '@/layouts/workspace-layout';
+import { browserSupportsWebAuthn, explainPasskeyError, registrationCredential } from '@/lib/passkeys';
 import type { SharedProps } from '@/types';
 
 interface TwoFactor {
@@ -29,7 +31,12 @@ interface TwoFactor {
     recoveryCodes: string[] | null;
 }
 
-export default function Security({ twoFactor }: { twoFactor: TwoFactor }) {
+interface Passkeys {
+    available: boolean;
+    keys: { id: number; name: string; created_at: string; last_used_at: string | null }[];
+}
+
+export default function Security({ twoFactor, passkeys }: { twoFactor: TwoFactor; passkeys: Passkeys }) {
     const prefix = useWorkspacePrefix();
 
     return (
@@ -141,6 +148,7 @@ export default function Security({ twoFactor }: { twoFactor: TwoFactor }) {
                 </CardContent>
             </Card>
             {twoFactor.available && <TwoFactorCard twoFactor={twoFactor} prefix={prefix} />}
+            {(passkeys.available || passkeys.keys.length > 0) && <PasskeysCard passkeys={passkeys} prefix={prefix} />}
         </WorkspaceLayout>
     );
 }
@@ -327,5 +335,99 @@ function DisableTwoFactor({ prefix }: { prefix: string }) {
                 </Form>
             </DialogContent>
         </Dialog>
+    );
+}
+
+function PasskeysCard({ passkeys, prefix }: { passkeys: Passkeys; prefix: string }) {
+    const serverError = usePage().props.errors?.passkey as string | undefined;
+    const [supported, setSupported] = useState(false);
+    const [name, setName] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const date = (value: string) => new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' });
+
+    useEffect(() => setSupported(browserSupportsWebAuthn()), []);
+
+    const add = async () => {
+        setBusy(true);
+        setError(null);
+        try {
+            const credential = await registrationCredential(`${prefix}/security/passkey-challenges`);
+            router.post(
+                `${prefix}/security/passkeys`,
+                { name: name.trim() || 'Passkey', credential },
+                { preserveScroll: true, onSuccess: () => setName(''), onFinish: () => setBusy(false) },
+            );
+        } catch (failure) {
+            setError(explainPasskeyError(failure));
+            setBusy(false);
+        }
+    };
+
+    return (
+        <Card className="max-w-2xl">
+            <CardHeader>
+                <CardTitle>Passkeys</CardTitle>
+                <CardDescription>
+                    Sign in with your fingerprint, face or device PIN instead of a password. A passkey stays on your
+                    device; this site only keeps its public half.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-5">
+                {passkeys.keys.length > 0 && (
+                    <ul className="divide-y rounded-md border">
+                        {passkeys.keys.map((key) => (
+                            <li key={key.id} className="flex items-center gap-3 px-3 py-2.5">
+                                <Fingerprint className="size-4 shrink-0 text-muted-foreground" />
+                                <div className="grid min-w-0 flex-1">
+                                    <span className="truncate text-sm font-medium">{key.name}</span>
+                                    <span className="text-xs text-muted-foreground">
+                                        Added {date(key.created_at)}
+                                        {key.last_used_at ? ` · last used ${date(key.last_used_at)}` : ' · never used'}
+                                    </span>
+                                </div>
+                                <ConfirmDialog
+                                    trigger={
+                                        <Button variant="ghost" size="icon" aria-label={`Remove ${key.name}`}>
+                                            <Trash2 />
+                                        </Button>
+                                    }
+                                    title={`Remove "${key.name}"?`}
+                                    consequence="This device can no longer sign in to your account with it. The passkey stays on the device until you delete it there."
+                                    confirmLabel="Remove"
+                                    href={`${prefix}/security/passkeys/${key.id}`}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {!passkeys.available ? (
+                    <p className="text-sm text-muted-foreground">Passkeys are switched off for this site.</p>
+                ) : !supported ? (
+                    <p className="text-sm text-muted-foreground">This browser can't create passkeys.</p>
+                ) : (
+                    <div className="grid gap-2">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                            <div className="flex-1">
+                                <Field label="Name this passkey" htmlFor="passkey_name">
+                                    <Input
+                                        id="passkey_name"
+                                        value={name}
+                                        onChange={(event) => setName(event.target.value)}
+                                        placeholder="Work laptop"
+                                        maxLength={100}
+                                    />
+                                </Field>
+                            </div>
+                            <Button type="button" variant="outline" disabled={busy} onClick={add}>
+                                <Fingerprint /> Add a passkey
+                            </Button>
+                        </div>
+                        <InputError message={error ?? serverError} />
+                    </div>
+                )}
+            </CardContent>
+        </Card>
     );
 }

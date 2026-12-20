@@ -33,6 +33,8 @@ pub struct SiteSettingsForm {
     #[serde(default)]
     two_factor: bool,
     #[serde(default)]
+    passkeys: bool,
+    #[serde(default)]
     verification: bool,
     #[serde(default)]
     verification_strict: bool,
@@ -113,6 +115,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             login_decay_seconds: form.login_decay_seconds,
             password_history: form.password_history,
             two_factor: form.two_factor,
+            passkeys: form.passkeys,
         },
         email: EmailSettings {
             verification: form.verification,
