@@ -300,6 +300,9 @@ fn admin_routes(route: &mut Router) {
         .get("/enquiries/export", admin::enquiries::export)
         .middleware(gate("website.enquiries", View));
     route
+        .delete("/enquiries/selection", admin::enquiry_selections::destroy)
+        .middleware(gate("website.enquiries", Full));
+    route
         .get("/enquiries/{enquiry}", admin::enquiries::show)
         .middleware(gate("website.enquiries", View));
     route
@@ -613,6 +616,9 @@ fn admin_routes(route: &mut Router) {
     route
         .post("/campaigns", admin::email_campaigns::store)
         .middleware(gate("marketing.campaigns", Create));
+    route
+        .delete("/campaigns/selection", admin::email_campaign_selections::destroy)
+        .middleware(gate("marketing.campaigns", Full));
     route
         .get("/campaigns/{email_campaign}", admin::email_campaigns::show)
         .middleware(gate("marketing.campaigns", View));

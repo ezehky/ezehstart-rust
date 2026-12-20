@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Download, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, Download, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Pagination } from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -68,6 +69,11 @@ interface Props<T extends { id: number }> {
     dateLabel?: string;
     empty: string;
     cell: (row: T, key: string) => ReactNode;
+    /**
+     * Offer deleting the selection, confirmed first. The server re-reads the same filters and
+     * selection, and still applies each row's own rules; pass it only to an account with full access.
+     */
+    bulkDelete?: { consequence: ReactNode };
 }
 
 /** Drop the blanks so the URL only says what's actually set. */
@@ -107,6 +113,7 @@ export function DataTable<T extends { id: number }>({
     dateLabel = 'Date',
     empty,
     cell,
+    bulkDelete,
 }: Props<T>) {
     const [selected, setSelected] = useState<Set<number>>(new Set());
     const [allMatching, setAllMatching] = useState(false);
@@ -179,6 +186,21 @@ export function DataTable<T extends { id: number }>({
             { preserveScroll: true, preserveState: true },
         );
     }
+
+    const listingQuery = (extra: Params) =>
+        new URLSearchParams(
+            Object.entries(
+                clean({
+                    ...filters,
+                    sort: table.sort,
+                    direction: table.sort ? table.direction : null,
+                    from: table.from,
+                    to: table.to,
+                    ...selection,
+                    ...extra,
+                }),
+            ).map(([key, value]) => [key, String(value)]),
+        ).toString();
 
     const selection = useMemo(
         () =>
@@ -256,22 +278,7 @@ export function DataTable<T extends { id: number }>({
                         table={table}
                         subject={subject}
                         selectedCount={selectedCount}
-                        href={(format, keys) =>
-                            `${url}/export?${new URLSearchParams(
-                                Object.entries(
-                                    clean({
-                                        ...filters,
-                                        sort: table.sort,
-                                        direction: table.sort ? table.direction : null,
-                                        from: table.from,
-                                        to: table.to,
-                                        ...selection,
-                                        format,
-                                        columns: keys.join(','),
-                                    }),
-                                ).map(([key, value]) => [key, String(value)]),
-                            )}`
-                        }
+                        href={(format, keys) => `${url}/export?${listingQuery({ format, columns: keys.join(',') })}`}
                     />
                 </div>
             </div>
@@ -330,6 +337,20 @@ export function DataTable<T extends { id: number }>({
                     <Button variant="link" size="sm" className="ml-auto px-0" onClick={clearSelection}>
                         Clear selection
                     </Button>
+                    {bulkDelete && (
+                        <ConfirmDialog
+                            trigger={
+                                <Button size="sm" variant="destructive">
+                                    <Trash2 /> Delete
+                                </Button>
+                            }
+                            title={`Delete ${selectedCount.toLocaleString()} ${subject}?`}
+                            consequence={bulkDelete.consequence}
+                            confirmLabel="Delete"
+                            href={`${url}/selection?${listingQuery({})}`}
+                            onSuccess={clearSelection}
+                        />
+                    )}
                 </div>
             )}
 

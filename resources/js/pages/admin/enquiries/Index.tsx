@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { CalendarDays, CheckCircle2, Inbox, Loader } from 'lucide-react';
 
 import { formatDate } from '@/components/activity-list';
@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import WorkspaceLayout from '@/layouts/workspace-layout';
-import type { Paginated } from '@/types';
+import { covers, type Paginated, type SharedProps } from '@/types';
 
 export type EnquiryStatus = 'new' | 'in_review' | 'closed';
 
@@ -58,6 +58,8 @@ export default function Enquiries({
     types: { value: string; label: string }[];
     table: TableState;
 }) {
+    const { gates } = usePage<SharedProps>().props.auth;
+    const canDelete = covers(gates['website.enquiries'], 'full');
     const set = (key: keyof Filters, value: string | null) =>
         visitListing(url, { ...filters, [key]: value || null }, table);
 
@@ -83,6 +85,14 @@ export default function Enquiries({
                 subject="enquiries"
                 dateLabel="Received"
                 empty="No enquiries match."
+                bulkDelete={
+                    canDelete
+                        ? {
+                              consequence:
+                                  'The messages go for good. A sender whose last enquiry this was goes too, with any CV on file.',
+                          }
+                        : undefined
+                }
                 toolbar={
                     <>
                         <SearchFilter

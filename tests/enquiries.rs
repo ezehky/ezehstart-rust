@@ -356,3 +356,48 @@ async fn the_cv_downloads_behind_the_gate(app: Application) -> laravel::Result<(
 
     Ok(())
 }
+
+#[laravel::test]
+async fn admins_delete_a_selection_but_never_an_empty_one(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    for email in ["a@example.com", "b@example.com", "c@example.com"] {
+        app.post("/contact").json(question(email)).await.assert_redirect();
+    }
+    let ids: Vec<u64> = Enquiry::query()
+        .order_by(Enquiry::id)
+        .get()
+        .await?
+        .iter()
+        .map(|enquiry| enquiry.id)
+        .collect();
+    let admin = admin_with(GateAccess::Full).await?;
+
+    app.delete("/app-splash/enquiries/selection")
+        .acting_as(&admin)
+        .await
+        .assert_status(422);
+    app.delete(format!("/app-splash/enquiries/selection?ids={},{}", ids[0], ids[1]))
+        .acting_as(&admin_with(GateAccess::Modify).await?)
+        .await
+        .assert_forbidden();
+    app.delete(format!("/app-splash/enquiries/selection?ids={},{}", ids[0], ids[1]))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+
+    let left: Vec<u64> = Enquiry::query().get().await?.iter().map(|enquiry| enquiry.id).collect();
+    assert_eq!(left, [ids[2]]);
+    assert_eq!(
+        Enquirer::query().count().await?,
+        1,
+        "senders go with their last enquiry"
+    );
+
+    app.delete("/app-splash/enquiries/selection?all=1")
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert_eq!(Enquiry::query().count().await?, 0);
+
+    Ok(())
+}

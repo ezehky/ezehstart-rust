@@ -11,7 +11,7 @@ use crate::http::handlers::admin::accounts;
 use crate::models::{ActivityAction, ActivityLog, Enquirer, Enquiry, EnquiryStatus, EnquiryType, User};
 use crate::tables::{self, Column, ExportOptions, Selection, Table, TableState};
 
-const COLUMNS: &[Column] = &[
+pub(crate) const COLUMNS: &[Column] = &[
     Column::new("name", "From").locked(),
     Column::new("type", "About"),
     Column::new("role", "Role"),
@@ -206,7 +206,7 @@ pub async fn export(
     tables::export(&admin, &request, "enquiries", &columns, rows, options.format).await
 }
 
-fn listing(filters: &Filters) -> Builder<Enquiry> {
+pub(crate) fn listing(filters: &Filters) -> Builder<Enquiry> {
     let mut query = Enquiry::query();
 
     if let Some(search) = accounts::search_term(filters.search.as_deref()) {

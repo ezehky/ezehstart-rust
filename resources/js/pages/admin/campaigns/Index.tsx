@@ -87,6 +87,14 @@ export default function CampaignIndex({
                 filters={filters}
                 subject="campaigns"
                 empty={view === 'sent' ? 'Nothing has gone out yet.' : 'No drafts or scheduled campaigns.'}
+                bulkDelete={
+                    covers(access, 'full')
+                        ? {
+                              consequence:
+                                  'The campaigns and their send records go for good. One that is sending right now is left alone.',
+                          }
+                        : undefined
+                }
                 toolbar={
                     <>
                         <div className="flex gap-1">

@@ -86,6 +86,14 @@ impl Selection {
         !self.all && ids(&self.ids).is_empty()
     }
 
+    /// The rows a bulk action works on. Unlike `apply`, nothing selected is refused: a delete
+    /// that read an empty selection as "everything" would empty the listing.
+    pub fn targets<M: Model>(&self, query: Builder<M>) -> laravel::Result<Builder<M>> {
+        laravel::abort_if(self.is_empty(), 422)?;
+
+        Ok(self.apply(query))
+    }
+
     /// Narrow a listing's query to the selection. Nothing selected means the whole listing.
     pub fn apply<M: Model>(&self, query: Builder<M>) -> Builder<M> {
         match self.all {

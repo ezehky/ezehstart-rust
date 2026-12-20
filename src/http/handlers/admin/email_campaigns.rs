@@ -15,7 +15,7 @@ use crate::models::{
 };
 use crate::tables::{Column, Table, TableState};
 
-const COLUMNS: &[Column] = &[
+pub(crate) const COLUMNS: &[Column] = &[
     Column::new("name", "Campaign").locked().sortable(),
     Column::new("audience", "Audience"),
     Column::new("status", "Status").sortable(),
@@ -358,7 +358,7 @@ async fn editor(campaign: Value, content: &EmailContent, config: &SiteConfig) ->
     ))
 }
 
-fn listing(filters: &Filters) -> Builder<EmailCampaign> {
+pub(crate) fn listing(filters: &Filters) -> Builder<EmailCampaign> {
     let mut query = EmailCampaign::query();
 
     query = match filters.view.unwrap_or_default() {

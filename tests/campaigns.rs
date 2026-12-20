@@ -334,3 +334,28 @@ async fn each_kind_of_section_has_one_default(app: Application) -> laravel::Resu
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_bulk_delete_leaves_a_sending_campaign_alone(app: Application) -> laravel::Result<()> {
+    let admin = admin_with(&[("marketing.campaigns", GateAccess::Full)]).await?;
+    let draft = EmailCampaign::factory().create().await?;
+    let sending = EmailCampaign::factory().create().await?;
+    update!(EmailCampaign::query().filter(EmailCampaign::id.eq(sending.id)) {
+        status: CampaignStatus::Sending,
+    })
+    .await?;
+
+    app.delete(format!(
+        "/app-splash/campaigns/selection?ids={},{}",
+        draft.id, sending.id
+    ))
+    .acting_as(&admin)
+    .await
+    .assert_redirect()
+    .assert_session_has("status", "Deleted 1 campaign(s).");
+
+    assert!(EmailCampaign::find(draft.id).await?.is_none());
+    assert!(EmailCampaign::find(sending.id).await?.is_some());
+
+    Ok(())
+}
