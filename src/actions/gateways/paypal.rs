@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 use super::{
     Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubscriptionEvent, SubscriptionEventKind,
-    SubscriptionState, SyncedPlan, Verification, body_key, cached_token, error_message, keys, major_text, minor_from,
-    take, text, unreachable,
+    SubscriptionState, SyncedPlan, Verification, body_key, cached_token, call, error_message, keys, major_text,
+    minor_from, take, text,
 };
 use crate::models::{PaymentVendor, SubscriptionInterval, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
@@ -56,9 +56,7 @@ async fn api() -> Outcome<PendingRequest> {
 }
 
 async fn send(request: PendingRequest) -> Outcome<Value> {
-    let response = request
-        .await
-        .map_err(|error| unreachable(PaymentVendor::Paypal, error))?;
+    let response = call(PaymentVendor::Paypal, request).await?;
 
     if response.successful() {
         Ok(response.json().unwrap_or_default())

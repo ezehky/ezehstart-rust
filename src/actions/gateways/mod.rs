@@ -15,9 +15,11 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::Value;
 
+use crate::actions::payment_traces;
 use crate::config::services::PaymentKeys;
 use crate::models::{
-    PaymentSubaccount, PaymentVendor, SubscriptionInterval, SubscriptionStatus, TransactionStatus, WebhookTopic,
+    PaymentSubaccount, PaymentVendor, SubscriptionInterval, SubscriptionStatus, TraceStep, TransactionStatus,
+    WebhookTopic,
 };
 
 /// A vendor's refusal or an unreachable vendor, worded for the person who'll read it.
@@ -109,30 +111,39 @@ fn payee_percent(subaccount: &SubaccountDetails) -> f64 {
 
 /// The banks a subaccount on this vendor can be settled to, in the currency given.
 pub async fn banks(vendor: PaymentVendor, currency: &str) -> Outcome<Vec<Bank>> {
-    match vendor {
-        PaymentVendor::Paystack => paystack::banks(currency).await,
-        PaymentVendor::Flutterwave => flutterwave::banks().await,
-        PaymentVendor::Monnify => monnify::banks().await,
-        _ => Err(no_subaccounts(vendor)),
-    }
+    payment_traces::traced(TraceStep::Subaccount, None, async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::banks(currency).await,
+            PaymentVendor::Flutterwave => flutterwave::banks().await,
+            PaymentVendor::Monnify => monnify::banks().await,
+            _ => Err(no_subaccounts(vendor)),
+        }
+    })
+    .await
 }
 
 pub async fn create_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
-    match subaccount.vendor {
-        PaymentVendor::Paystack => paystack::create_subaccount(subaccount).await,
-        PaymentVendor::Flutterwave => flutterwave::create_subaccount(subaccount).await,
-        PaymentVendor::Monnify => monnify::create_subaccount(subaccount).await,
-        vendor => Err(no_subaccounts(vendor)),
-    }
+    payment_traces::traced(TraceStep::Subaccount, None, async {
+        match subaccount.vendor {
+            PaymentVendor::Paystack => paystack::create_subaccount(subaccount).await,
+            PaymentVendor::Flutterwave => flutterwave::create_subaccount(subaccount).await,
+            PaymentVendor::Monnify => monnify::create_subaccount(subaccount).await,
+            vendor => Err(no_subaccounts(vendor)),
+        }
+    })
+    .await
 }
 
 pub async fn update_subaccount(subaccount: &SubaccountDetails) -> Outcome<VendorSubaccount> {
-    match subaccount.vendor {
-        PaymentVendor::Paystack => paystack::update_subaccount(subaccount).await,
-        PaymentVendor::Flutterwave => flutterwave::update_subaccount(subaccount).await,
-        PaymentVendor::Monnify => monnify::update_subaccount(subaccount).await,
-        vendor => Err(no_subaccounts(vendor)),
-    }
+    payment_traces::traced(TraceStep::Subaccount, None, async {
+        match subaccount.vendor {
+            PaymentVendor::Paystack => paystack::update_subaccount(subaccount).await,
+            PaymentVendor::Flutterwave => flutterwave::update_subaccount(subaccount).await,
+            PaymentVendor::Monnify => monnify::update_subaccount(subaccount).await,
+            vendor => Err(no_subaccounts(vendor)),
+        }
+    })
+    .await
 }
 
 fn no_subaccounts(vendor: PaymentVendor) -> String {
@@ -322,28 +333,31 @@ pub fn available() -> Vec<PaymentVendor> {
 }
 
 pub async fn initialize(vendor: PaymentVendor, checkout: &Checkout<'_>) -> Outcome<Opened> {
-    if checkout.plan.is_some() && !vendor.bills_subscriptions() {
-        return Err(format!("{} doesn't bill subscriptions.", vendor.label()));
-    }
+    payment_traces::traced(TraceStep::Initialize, Some(checkout.reference), async {
+        if checkout.plan.is_some() && !vendor.bills_subscriptions() {
+            return Err(format!("{} doesn't bill subscriptions.", vendor.label()));
+        }
 
-    if checkout
-        .split
-        .is_some_and(|subaccount| subaccount.vendor != vendor || !vendor.splits_payments())
-    {
-        return Err(format!("{} cannot split this payment.", vendor.label()));
-    }
+        if checkout
+            .split
+            .is_some_and(|subaccount| subaccount.vendor != vendor || !vendor.splits_payments())
+        {
+            return Err(format!("{} cannot split this payment.", vendor.label()));
+        }
 
-    match vendor {
-        PaymentVendor::Paystack => paystack::initialize(checkout).await,
-        PaymentVendor::Stripe => stripe::initialize(checkout).await,
-        PaymentVendor::Flutterwave => flutterwave::initialize(checkout).await,
-        PaymentVendor::Paypal => paypal::initialize(checkout).await,
-        PaymentVendor::Opay => opay::initialize(checkout).await,
-        PaymentVendor::Monnify => monnify::initialize(checkout).await,
-        PaymentVendor::Korapay => korapay::initialize(checkout).await,
-        PaymentVendor::Bachs => bachs::initialize(checkout).await,
-        PaymentVendor::Manual => Err("A bank transfer has no checkout.".into()),
-    }
+        match vendor {
+            PaymentVendor::Paystack => paystack::initialize(checkout).await,
+            PaymentVendor::Stripe => stripe::initialize(checkout).await,
+            PaymentVendor::Flutterwave => flutterwave::initialize(checkout).await,
+            PaymentVendor::Paypal => paypal::initialize(checkout).await,
+            PaymentVendor::Opay => opay::initialize(checkout).await,
+            PaymentVendor::Monnify => monnify::initialize(checkout).await,
+            PaymentVendor::Korapay => korapay::initialize(checkout).await,
+            PaymentVendor::Bachs => bachs::initialize(checkout).await,
+            PaymentVendor::Manual => Err("A bank transfer has no checkout.".into()),
+        }
+    })
+    .await
 }
 
 /// `gateway_id` is the vendor's checkout id, which Stripe, PayPal and Bachs go by; the rest
@@ -355,93 +369,114 @@ pub async fn verify(
     gateway_id: Option<&str>,
     subscription: bool,
 ) -> Outcome<Verification> {
-    match vendor {
-        PaymentVendor::Paystack => paystack::verify(reference).await,
-        PaymentVendor::Stripe => stripe::verify(gateway_id).await,
-        PaymentVendor::Flutterwave => flutterwave::verify(reference).await,
-        PaymentVendor::Paypal if subscription => paypal::verify_subscription_checkout(gateway_id).await,
-        PaymentVendor::Paypal => paypal::verify(gateway_id, reference).await,
-        PaymentVendor::Opay => opay::verify(reference).await,
-        PaymentVendor::Monnify => monnify::verify(reference).await,
-        PaymentVendor::Korapay => korapay::verify(reference).await,
-        PaymentVendor::Bachs => bachs::verify(gateway_id).await,
-        PaymentVendor::Manual => Err("This is not a gateway payment.".into()),
-    }
+    payment_traces::traced(TraceStep::Verify, Some(reference), async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::verify(reference).await,
+            PaymentVendor::Stripe => stripe::verify(gateway_id).await,
+            PaymentVendor::Flutterwave => flutterwave::verify(reference).await,
+            PaymentVendor::Paypal if subscription => paypal::verify_subscription_checkout(gateway_id).await,
+            PaymentVendor::Paypal => paypal::verify(gateway_id, reference).await,
+            PaymentVendor::Opay => opay::verify(reference).await,
+            PaymentVendor::Monnify => monnify::verify(reference).await,
+            PaymentVendor::Korapay => korapay::verify(reference).await,
+            PaymentVendor::Bachs => bachs::verify(gateway_id).await,
+            PaymentVendor::Manual => Err("This is not a gateway payment.".into()),
+        }
+    })
+    .await
 }
 
 pub async fn refund(vendor: PaymentVendor, refund: &Refund<'_>) -> Outcome<RefundResult> {
-    match vendor {
-        PaymentVendor::Paystack => paystack::refund(refund).await,
-        PaymentVendor::Stripe => stripe::refund(refund).await,
-        PaymentVendor::Flutterwave => flutterwave::refund(refund).await,
-        PaymentVendor::Paypal => paypal::refund(refund).await,
-        PaymentVendor::Opay => opay::refund(refund).await,
-        PaymentVendor::Monnify => monnify::refund(refund).await,
-        PaymentVendor::Korapay => korapay::refund(refund).await,
-        PaymentVendor::Bachs => bachs::refund(refund).await,
-        PaymentVendor::Manual => Err("A bank transfer is paid back by hand.".into()),
-    }
+    payment_traces::traced(TraceStep::Refund, Some(refund.refund_reference), async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::refund(refund).await,
+            PaymentVendor::Stripe => stripe::refund(refund).await,
+            PaymentVendor::Flutterwave => flutterwave::refund(refund).await,
+            PaymentVendor::Paypal => paypal::refund(refund).await,
+            PaymentVendor::Opay => opay::refund(refund).await,
+            PaymentVendor::Monnify => monnify::refund(refund).await,
+            PaymentVendor::Korapay => korapay::refund(refund).await,
+            PaymentVendor::Bachs => bachs::refund(refund).await,
+            PaymentVendor::Manual => Err("A bank transfer is paid back by hand.".into()),
+        }
+    })
+    .await
 }
 
 /// `refund_id` is the vendor's id for the refund; Korapay, Monnify and OPay look it up by our
 /// refund's reference instead.
 pub async fn refund_status(vendor: PaymentVendor, refund_id: Option<&str>, reference: &str) -> Outcome<RefundResult> {
-    match vendor {
-        PaymentVendor::Paystack => paystack::refund_status(refund_id).await,
-        PaymentVendor::Stripe => stripe::refund_status(refund_id).await,
-        PaymentVendor::Flutterwave => flutterwave::refund_status(refund_id).await,
-        PaymentVendor::Paypal => paypal::refund_status(refund_id).await,
-        PaymentVendor::Opay => opay::refund_status(reference).await,
-        PaymentVendor::Monnify => monnify::refund_status(reference).await,
-        PaymentVendor::Korapay => korapay::refund_status(reference).await,
-        PaymentVendor::Bachs => bachs::refund_status(refund_id).await,
-        PaymentVendor::Manual => Err("A bank transfer is paid back by hand.".into()),
-    }
+    payment_traces::traced(TraceStep::Refund, Some(reference), async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::refund_status(refund_id).await,
+            PaymentVendor::Stripe => stripe::refund_status(refund_id).await,
+            PaymentVendor::Flutterwave => flutterwave::refund_status(refund_id).await,
+            PaymentVendor::Paypal => paypal::refund_status(refund_id).await,
+            PaymentVendor::Opay => opay::refund_status(reference).await,
+            PaymentVendor::Monnify => monnify::refund_status(reference).await,
+            PaymentVendor::Korapay => korapay::refund_status(reference).await,
+            PaymentVendor::Bachs => bachs::refund_status(refund_id).await,
+            PaymentVendor::Manual => Err("A bank transfer is paid back by hand.".into()),
+        }
+    })
+    .await
 }
 
 pub async fn sync_plan(vendor: PaymentVendor, plan: &PlanSync<'_>) -> Outcome<SyncedPlan> {
-    match vendor {
-        PaymentVendor::Paystack => paystack::sync_plan(plan).await,
-        PaymentVendor::Stripe => stripe::sync_plan(plan).await,
-        PaymentVendor::Flutterwave => flutterwave::sync_plan(plan).await,
-        PaymentVendor::Paypal => paypal::sync_plan(plan).await,
-        _ => Err(no_subscriptions(vendor)),
-    }
+    payment_traces::traced(TraceStep::Subscription, None, async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::sync_plan(plan).await,
+            PaymentVendor::Stripe => stripe::sync_plan(plan).await,
+            PaymentVendor::Flutterwave => flutterwave::sync_plan(plan).await,
+            PaymentVendor::Paypal => paypal::sync_plan(plan).await,
+            _ => Err(no_subscriptions(vendor)),
+        }
+    })
+    .await
 }
 
 pub async fn fetch_subscription(vendor: PaymentVendor, lookup: &SubscriptionLookup<'_>) -> Outcome<SubscriptionState> {
-    match vendor {
-        PaymentVendor::Paystack => paystack::fetch_subscription(lookup).await,
-        PaymentVendor::Stripe => stripe::fetch_subscription(lookup.vendor_subscription_id).await,
-        PaymentVendor::Flutterwave => flutterwave::fetch_subscription(lookup).await,
-        PaymentVendor::Paypal => paypal::fetch_subscription(lookup.vendor_subscription_id).await,
-        _ => Err(no_subscriptions(vendor)),
-    }
+    payment_traces::traced(TraceStep::Subscription, None, async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::fetch_subscription(lookup).await,
+            PaymentVendor::Stripe => stripe::fetch_subscription(lookup.vendor_subscription_id).await,
+            PaymentVendor::Flutterwave => flutterwave::fetch_subscription(lookup).await,
+            PaymentVendor::Paypal => paypal::fetch_subscription(lookup.vendor_subscription_id).await,
+            _ => Err(no_subscriptions(vendor)),
+        }
+    })
+    .await
 }
 
 /// Stop the renewals. The paid time runs out on our own clock: no vendor refunds a period.
 /// `token` is Paystack's email token; the others go by the id alone.
 pub async fn cancel_subscription(vendor: PaymentVendor, id: &str, token: Option<&str>) -> Outcome<()> {
-    match vendor {
-        PaymentVendor::Paystack => paystack::toggle_subscription(id, token, false).await,
-        PaymentVendor::Stripe => stripe::set_cancel_at_period_end(id, true).await,
-        PaymentVendor::Flutterwave => flutterwave::toggle_subscription(id, false).await,
-        PaymentVendor::Paypal => paypal::cancel_subscription(id).await,
-        _ => Err(no_subscriptions(vendor)),
-    }
+    payment_traces::traced(TraceStep::Subscription, None, async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::toggle_subscription(id, token, false).await,
+            PaymentVendor::Stripe => stripe::set_cancel_at_period_end(id, true).await,
+            PaymentVendor::Flutterwave => flutterwave::toggle_subscription(id, false).await,
+            PaymentVendor::Paypal => paypal::cancel_subscription(id).await,
+            _ => Err(no_subscriptions(vendor)),
+        }
+    })
+    .await
 }
 
 pub async fn resume_subscription(vendor: PaymentVendor, id: &str, token: Option<&str>) -> Outcome<()> {
-    match vendor {
-        PaymentVendor::Paystack => paystack::toggle_subscription(id, token, true).await,
-        PaymentVendor::Stripe => stripe::set_cancel_at_period_end(id, false).await,
-        PaymentVendor::Flutterwave => flutterwave::toggle_subscription(id, true).await,
-        PaymentVendor::Paypal => Err(
-            "PayPal cannot switch a cancelled subscription back on. Subscribe again once the current period ends."
-                .into(),
-        ),
-        _ => Err(no_subscriptions(vendor)),
-    }
+    payment_traces::traced(TraceStep::Subscription, None, async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::toggle_subscription(id, token, true).await,
+            PaymentVendor::Stripe => stripe::set_cancel_at_period_end(id, false).await,
+            PaymentVendor::Flutterwave => flutterwave::toggle_subscription(id, true).await,
+            PaymentVendor::Paypal => Err(
+                "PayPal cannot switch a cancelled subscription back on. Subscribe again once the current period ends."
+                    .into(),
+            ),
+            _ => Err(no_subscriptions(vendor)),
+        }
+    })
+    .await
 }
 
 pub fn parse_subscription_event(vendor: PaymentVendor, event_name: &str, payload: &Value) -> Option<SubscriptionEvent> {
@@ -457,13 +492,16 @@ pub fn parse_subscription_event(vendor: PaymentVendor, event_name: &str, payload
 /// Ask the vendor about one renewal charge by its own id: the webhook said it was paid, and
 /// this is where that is checked.
 pub async fn verify_renewal(vendor: PaymentVendor, payment_id: &str) -> Outcome<Verification> {
-    match vendor {
-        PaymentVendor::Paystack => paystack::verify(payment_id).await,
-        PaymentVendor::Stripe => stripe::verify_invoice(payment_id).await,
-        PaymentVendor::Flutterwave => flutterwave::verify_charge(payment_id).await,
-        PaymentVendor::Paypal => paypal::verify_sale(payment_id).await,
-        _ => Err(no_subscriptions(vendor)),
-    }
+    payment_traces::traced(TraceStep::Verify, None, async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::verify(payment_id).await,
+            PaymentVendor::Stripe => stripe::verify_invoice(payment_id).await,
+            PaymentVendor::Flutterwave => flutterwave::verify_charge(payment_id).await,
+            PaymentVendor::Paypal => paypal::verify_sale(payment_id).await,
+            _ => Err(no_subscriptions(vendor)),
+        }
+    })
+    .await
 }
 
 fn no_subscriptions(vendor: PaymentVendor) -> String {
@@ -472,17 +510,20 @@ fn no_subscriptions(vendor: PaymentVendor) -> String {
 
 /// Async because PayPal checks a signature by asking PayPal.
 pub async fn verify_webhook(vendor: PaymentVendor, body: &[u8], request: &Request) -> bool {
-    match vendor {
-        PaymentVendor::Paystack => paystack::verify_webhook(body, request.header("x-paystack-signature")),
-        PaymentVendor::Stripe => stripe::verify_webhook(body, request.header("stripe-signature")),
-        PaymentVendor::Flutterwave => flutterwave::verify_webhook(request.header("verif-hash")),
-        PaymentVendor::Paypal => paypal::verify_webhook(body, request).await,
-        PaymentVendor::Opay => opay::verify_webhook(body),
-        PaymentVendor::Monnify => monnify::verify_webhook(body, request.header("monnify-signature")),
-        PaymentVendor::Korapay => korapay::verify_webhook(body, request.header("x-korapay-signature")),
-        PaymentVendor::Bachs => bachs::verify_webhook(body, request),
-        PaymentVendor::Manual => false,
-    }
+    payment_traces::traced(TraceStep::Webhook, None, async {
+        match vendor {
+            PaymentVendor::Paystack => paystack::verify_webhook(body, request.header("x-paystack-signature")),
+            PaymentVendor::Stripe => stripe::verify_webhook(body, request.header("stripe-signature")),
+            PaymentVendor::Flutterwave => flutterwave::verify_webhook(request.header("verif-hash")),
+            PaymentVendor::Paypal => paypal::verify_webhook(body, request).await,
+            PaymentVendor::Opay => opay::verify_webhook(body),
+            PaymentVendor::Monnify => monnify::verify_webhook(body, request.header("monnify-signature")),
+            PaymentVendor::Korapay => korapay::verify_webhook(body, request.header("x-korapay-signature")),
+            PaymentVendor::Bachs => bachs::verify_webhook(body, request),
+            PaymentVendor::Manual => false,
+        }
+    })
+    .await
 }
 
 pub fn parse_webhook(vendor: PaymentVendor, body: &[u8], payload: &Value) -> ParsedWebhook {
@@ -541,7 +582,7 @@ async fn cached_token(
         return Ok(token);
     }
 
-    let (token, expires_in) = fetch().await?;
+    let (token, expires_in) = payment_traces::traced(TraceStep::Authenticate, None, fetch()).await?;
     if let Err(error) = laravel::cache::put(&key, &token, (expires_in - 60).max(60).seconds()).await {
         tracing::warn!(vendor = vendor.key(), %error, "payment token could not be cached");
     }
@@ -569,6 +610,52 @@ fn error_message(response: &client::Response) -> String {
     .find_map(|value| value.as_str().filter(|message| !message.is_empty()))
     .unwrap_or(UNREACHABLE)
     .to_owned()
+}
+
+/// Send one request to a vendor, traced. Every driver's calls come through here, so a vendor
+/// that couldn't be reached reads the same everywhere.
+async fn call(vendor: PaymentVendor, request: client::PendingRequest) -> Outcome<client::Response> {
+    let method = request.method().to_string();
+    let url = request.url().ok();
+    let body = request.body_bytes().map(|bytes| bytes.to_vec());
+    let started = std::time::Instant::now();
+
+    let result = request.await;
+    let duration_ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
+    let (status, succeeded, message, response) = match &result {
+        Ok(response) => (
+            Some(response.status().as_u16()),
+            response.successful(),
+            (!response.successful()).then(|| error_message(response)),
+            Some(response.bytes().to_vec()),
+        ),
+        Err(error) => (None, false, Some(error.to_string()), None),
+    };
+
+    payment_traces::record(payment_traces::Call {
+        vendor,
+        method,
+        url: url
+            .as_ref()
+            .map(|url| format!("{}{}", url.origin().ascii_serialization(), url.path())),
+        query: url
+            .as_ref()
+            .map(|url| {
+                url.query_pairs()
+                    .map(|(key, value)| (key.into_owned(), value.into_owned()))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        request: body,
+        status,
+        duration_ms,
+        succeeded,
+        message,
+        response,
+    })
+    .await;
+
+    result.map_err(|error| unreachable(vendor, error))
 }
 
 fn unreachable(vendor: PaymentVendor, error: impl std::fmt::Display) -> String {

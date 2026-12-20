@@ -210,3 +210,54 @@ pub struct PaymentWebhook {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
+
+/// Which part of a payment a trace records.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum TraceStep {
+    /// Asking the vendor for an access token (PayPal, Monnify).
+    Authenticate,
+    Initialize,
+    Verify,
+    Webhook,
+    Refund,
+    Subscription,
+    Subaccount,
+    Health,
+    #[default]
+    Other,
+}
+
+impl TraceStep {
+    pub fn label(self) -> &'static str {
+        match self {
+            TraceStep::Authenticate => "Authenticate",
+            TraceStep::Initialize => "Checkout",
+            TraceStep::Verify => "Verify",
+            TraceStep::Webhook => "Webhook",
+            TraceStep::Refund => "Refund",
+            TraceStep::Subscription => "Subscription",
+            TraceStep::Subaccount => "Subaccount",
+            TraceStep::Health => "Health check",
+            TraceStep::Other => "Other",
+        }
+    }
+}
+
+/// One call to a vendor, written only while tracing is on (`actions::payment_traces`).
+#[model]
+pub struct PaymentTrace {
+    pub id: u64,
+    pub transaction_id: Option<u64>,
+    pub vendor: PaymentVendor,
+    pub step: TraceStep,
+    pub method: Option<String>,
+    pub endpoint: Option<String>,
+    pub http_status: Option<u16>,
+    pub duration_ms: Option<u32>,
+    pub succeeded: bool,
+    pub message: Option<String>,
+    pub context: Option<Json<Value>>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}

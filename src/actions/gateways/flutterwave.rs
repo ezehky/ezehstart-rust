@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 use super::{
     Bank, Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubaccountDetails,
     SubscriptionEvent, SubscriptionEventKind, SubscriptionLookup, SubscriptionState, SyncedPlan, VendorSubaccount,
-    Verification, bank_list, body_key, error_message, keys, major, minor_from, platform_percent, same_secret, text,
-    unreachable,
+    Verification, bank_list, body_key, call, error_message, keys, major, minor_from, platform_percent, same_secret,
+    text,
 };
 use crate::models::{PaymentVendor, SubscriptionInterval, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
@@ -26,9 +26,7 @@ fn api() -> PendingRequest {
 }
 
 async fn send(request: PendingRequest) -> Outcome<Value> {
-    let response = request
-        .await
-        .map_err(|error| unreachable(PaymentVendor::Flutterwave, error))?;
+    let response = call(PaymentVendor::Flutterwave, request).await?;
     let body: Value = response.json().unwrap_or_default();
 
     if response.successful() && body["status"].as_str() == Some("success") {
@@ -76,11 +74,13 @@ fn status(status: &str) -> TransactionStatus {
 }
 
 pub async fn verify(reference: &str) -> Outcome<Verification> {
-    let response = api()
-        .get("/transactions/verify_by_reference")
-        .query([("tx_ref", reference)])
-        .await
-        .map_err(|error| unreachable(PaymentVendor::Flutterwave, error))?;
+    let response = call(
+        PaymentVendor::Flutterwave,
+        api()
+            .get("/transactions/verify_by_reference")
+            .query([("tx_ref", reference)]),
+    )
+    .await?;
     let body: Value = response.json().unwrap_or_default();
 
     // No charge was ever attempted against the reference: the customer opened the checkout and

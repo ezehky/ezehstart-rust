@@ -35,6 +35,12 @@ pub struct PaymentKeys {
     /// is anybody on the internet telling the ledger they paid.
     #[env("PAYMENTS_WEBHOOK_VERIFY_SIGNATURE", default = true)]
     pub verify_webhook_signature: bool,
+    /// A row per vendor call, for diagnosing an integration. Off by default: it grows quickly
+    /// once traffic is real.
+    #[env("PAYMENTS_TRACING", default = false)]
+    pub tracing: bool,
+    #[env("PAYMENTS_TRACING_RETENTION", default = 30)]
+    pub tracing_retention_days: u32,
 
     #[env("PAYSTACK_ENABLED", default = true)]
     pub paystack_enabled: bool,

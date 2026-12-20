@@ -20,6 +20,10 @@ fn schedule(schedule: &mut Schedule) {
         .daily_at("07:45")
         .without_overlapping();
     schedule
+        .command("payments:prune-traces")
+        .daily_at("07:50")
+        .without_overlapping();
+    schedule
         .command("account:send-deletion-reminders")
         .daily_at("08:00")
         .without_overlapping();

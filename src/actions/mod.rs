@@ -26,6 +26,7 @@ pub mod notifications;
 pub mod one_time_code;
 pub mod passkeys;
 pub mod passwords;
+pub mod payment_traces;
 pub mod payments;
 pub mod policies;
 pub mod reauthentication;

@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::{
     Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubscriptionEvent, SubscriptionEventKind,
-    SubscriptionState, SyncedPlan, Verification, body_key, error_message, keys, text, unreachable,
+    SubscriptionState, SyncedPlan, Verification, body_key, call, error_message, keys, text,
 };
 use crate::models::{PaymentVendor, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
@@ -26,9 +26,7 @@ fn api() -> PendingRequest {
 }
 
 async fn send(request: PendingRequest) -> Outcome<Value> {
-    let response = request
-        .await
-        .map_err(|error| unreachable(PaymentVendor::Stripe, error))?;
+    let response = call(PaymentVendor::Stripe, request).await?;
 
     if response.successful() {
         Ok(response.json().unwrap_or_default())

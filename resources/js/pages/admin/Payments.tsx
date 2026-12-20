@@ -1,5 +1,5 @@
-import { router, useForm, usePage } from '@inertiajs/react';
-import { Check, RotateCw, X } from 'lucide-react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Activity, Check, RotateCw, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { formatDate } from '@/components/activity-list';
@@ -78,6 +78,13 @@ export default function Payments({
             <PageHeader
                 title="Payments"
                 description="Which providers are set up, what each charges on top of a purchase, and every webhook they have sent. Keys live in the server's environment and are never shown here."
+                actions={
+                    <Button asChild variant="outline">
+                        <Link href="/app-splash/payment-traces">
+                            <Activity /> Traces
+                        </Link>
+                    </Button>
+                }
             />
 
             <div className="grid gap-4 md:grid-cols-2">

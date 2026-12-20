@@ -42,6 +42,7 @@ pub mod newsletter;
 pub mod newsletter_memberships;
 pub mod notification_types;
 pub mod payment_fees;
+pub mod payment_traces;
 pub mod payments;
 pub mod policies;
 pub mod policy_previews;

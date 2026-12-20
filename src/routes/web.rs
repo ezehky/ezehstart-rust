@@ -495,6 +495,9 @@ fn admin_routes(route: &mut Router) {
         .get("/payments", admin::payments::index)
         .middleware(gate("finance.payments", View));
     route
+        .get("/payment-traces", admin::payment_traces::index)
+        .middleware(gate("finance.payments", View));
+    route
         .put("/payment-fees/{vendor}", admin::payment_fees::update)
         .middleware(gate("finance.payments", Modify));
     route

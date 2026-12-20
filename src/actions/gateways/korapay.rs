@@ -5,8 +5,8 @@ use laravel::http::client::{self, PendingRequest};
 use serde_json::{Value, json};
 
 use super::{
-    Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, Verification, body_key, error_message, keys, major,
-    minor_from, take, text, unreachable, webhook_url,
+    Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, Verification, body_key, call, error_message, keys,
+    major, minor_from, take, text, webhook_url,
 };
 use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
 
@@ -19,9 +19,7 @@ fn api() -> PendingRequest {
 }
 
 async fn send(request: PendingRequest) -> Outcome<Value> {
-    let response = request
-        .await
-        .map_err(|error| unreachable(PaymentVendor::Korapay, error))?;
+    let response = call(PaymentVendor::Korapay, request).await?;
     let body: Value = response.json().unwrap_or_default();
 
     if response.successful() && body["status"].as_bool() == Some(true) {

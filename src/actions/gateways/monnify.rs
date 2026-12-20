@@ -7,8 +7,8 @@ use serde_json::{Value, json};
 
 use super::{
     Bank, Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, SubaccountDetails, VendorSubaccount,
-    Verification, bank_list, body_key, cached_token, error_message, keys, major, minor_from, payee_percent, take, text,
-    unreachable,
+    Verification, bank_list, body_key, cached_token, call, error_message, keys, major, minor_from, payee_percent, take,
+    text,
 };
 use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
 
@@ -49,9 +49,7 @@ async fn api() -> Outcome<PendingRequest> {
 
 /// Monnify answers inside `responseBody`, with `requestSuccessful` saying whether it worked.
 async fn send(request: PendingRequest) -> Outcome<Value> {
-    let response = request
-        .await
-        .map_err(|error| unreachable(PaymentVendor::Monnify, error))?;
+    let response = call(PaymentVendor::Monnify, request).await?;
     let body: Value = response.json().unwrap_or_default();
 
     if response.successful() && body["requestSuccessful"].as_bool() == Some(true) {

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::{
     Bank, Checkout, Opened, Outcome, ParsedWebhook, PlanSync, Refund, RefundResult, SubaccountDetails,
     SubscriptionEvent, SubscriptionEventKind, SubscriptionLookup, SubscriptionState, SyncedPlan, VendorSubaccount,
-    Verification, bank_list, body_key, error_message, keys, platform_percent, text, unreachable,
+    Verification, bank_list, body_key, call, error_message, keys, platform_percent, text,
 };
 use crate::models::{PaymentVendor, SubscriptionStatus, TransactionStatus, WebhookTopic};
 
@@ -23,9 +23,7 @@ fn api() -> PendingRequest {
 
 /// Paystack answers 200 with `status: false` for some refusals, so both are checked.
 async fn send(request: PendingRequest) -> Outcome<Value> {
-    let response = request
-        .await
-        .map_err(|error| unreachable(PaymentVendor::Paystack, error))?;
+    let response = call(PaymentVendor::Paystack, request).await?;
     let body: Value = response.json().unwrap_or_default();
 
     if response.successful() && body["status"].as_bool() == Some(true) {

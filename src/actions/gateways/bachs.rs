@@ -8,8 +8,8 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use super::{
-    Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, Verification, body_key, error_message, keys,
-    major_text, minor_from, take, text, unreachable,
+    Checkout, Opened, Outcome, ParsedWebhook, Refund, RefundResult, Verification, body_key, call, error_message, keys,
+    major_text, minor_from, take, text,
 };
 use crate::models::{PaymentVendor, TransactionStatus, WebhookTopic};
 
@@ -27,9 +27,7 @@ fn api() -> PendingRequest {
 }
 
 async fn send(request: PendingRequest) -> Outcome<Value> {
-    let response = request
-        .await
-        .map_err(|error| unreachable(PaymentVendor::Bachs, error))?;
+    let response = call(PaymentVendor::Bachs, request).await?;
 
     if response.successful() {
         Ok(response.json().unwrap_or_default())
