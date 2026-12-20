@@ -80,7 +80,14 @@ pub async fn signup_options(name: &str, email: &str, session: &Session) -> larav
         .start_passkey_registration(handle, email, name, None)
         .map_err(failed)?;
 
-    session.put(SIGNUP_KEY, PendingSignup { email: email.to_owned(), handle, state });
+    session.put(
+        SIGNUP_KEY,
+        PendingSignup {
+            email: email.to_owned(),
+            handle,
+            state,
+        },
+    );
 
     discoverable(challenge.public_key)
 }
@@ -88,7 +95,10 @@ pub async fn signup_options(name: &str, email: &str, session: &Session) -> larav
 /// Check a sign-up answer. `None` for a cancelled prompt, an expired challenge, another
 /// address, or a key already registered here.
 pub async fn finish_signup(session: &Session, email: &str, credential: &str) -> laravel::Result<Option<NewKey>> {
-    let Some(pending) = session.pull::<PendingSignup>(SIGNUP_KEY).filter(|pending| pending.email == email) else {
+    let Some(pending) = session
+        .pull::<PendingSignup>(SIGNUP_KEY)
+        .filter(|pending| pending.email == email)
+    else {
         return Ok(None);
     };
     let Ok(answer) = serde_json::from_str::<RegisterPublicKeyCredential>(credential) else {

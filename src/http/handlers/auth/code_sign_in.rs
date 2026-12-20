@@ -65,14 +65,24 @@ pub async fn store(session: Session, request: Request) -> laravel::Result<Redire
                 invalid!(email => message);
             }
 
-            Pending { email: form.email, name: None, new_account: false, code_sent: false }
+            Pending {
+                email: form.email,
+                name: None,
+                new_account: false,
+                code_sent: false,
+            }
         }
         None => {
             if !SiteConfig::load().await?.security.registration {
                 invalid!(email => "No account uses this address, and new accounts aren't being accepted.");
             }
 
-            Pending { email: form.email, name: None, new_account: true, code_sent: false }
+            Pending {
+                email: form.email,
+                name: None,
+                new_account: true,
+                code_sent: false,
+            }
         }
     };
 

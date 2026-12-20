@@ -14,10 +14,9 @@ use serde_json::{Value, json};
 
 use crate::actions::{currencies, ledger, media_folders, notifications};
 use crate::models::{
-    ActivityAction, ActivityLog, Country, Currency, Image, NewsletterSubscriber, Notification, NotificationType, Passkey,
-    Policy, Region, SiteConfig, Subscription, SubscriptionPlan, Transaction, User, UserConnectedAccount, UserConsent, UserProfile,
-    UserTwoFactor,
-    Video,
+    ActivityAction, ActivityLog, Country, Currency, Image, NewsletterSubscriber, Notification, NotificationType,
+    Passkey, Policy, Region, SiteConfig, Subscription, SubscriptionPlan, Transaction, User, UserConnectedAccount,
+    UserConsent, UserProfile, UserTwoFactor, Video,
 };
 
 /// Audit entries the document carries. An old account holds thousands, and the file has to be
@@ -54,7 +53,13 @@ pub async fn contents(user: &User) -> laravel::Result<Vec<(&'static str, u64)>> 
         ("Account and profile", 1),
         ("Policy agreements", user.consents().count().await?),
         ("Notifications", own_notifications(user).count().await?),
-        ("Subscriptions", Subscription::query().filter(Subscription::user_id.eq(user.id)).count().await?),
+        (
+            "Subscriptions",
+            Subscription::query()
+                .filter(Subscription::user_id.eq(user.id))
+                .count()
+                .await?,
+        ),
         ("Transactions", user.transactions().count().await?),
         ("Images", user.images().count().await?),
         ("Videos", user.videos().count().await?),

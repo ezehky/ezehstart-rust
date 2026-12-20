@@ -7,8 +7,8 @@ use laravel::event::{Event, listener};
 use crate::actions::account_deletion::format_date;
 use crate::actions::{currencies, ledger, notifications};
 use crate::events::{
-    PaymentFailed, PaymentNeedsReview, PaymentSucceeded, RefundProcessed, SubscriptionEnded,
-    SubscriptionPaymentFailed, SubscriptionStarted,
+    PaymentFailed, PaymentNeedsReview, PaymentSucceeded, RefundProcessed, SubscriptionEnded, SubscriptionPaymentFailed,
+    SubscriptionStarted,
 };
 use crate::models::{NotificationTopic, Subscription, SubscriptionPlan, Transaction, User};
 
@@ -20,7 +20,10 @@ pub async fn payment_succeeded(event: Event<PaymentSucceeded>) {
     let notice = async {
         let (transaction, user) = transaction(event.transaction_id).await?;
         let amount = amount(&transaction).await?;
-        let message = format!("Your payment of {amount} ({}) has been received.", transaction.reference);
+        let message = format!(
+            "Your payment of {amount} ({}) has been received.",
+            transaction.reference
+        );
 
         notifications::notify(&user, NotificationTopic::PaymentConfirmed, message, Some(STATEMENT)).await
     };
@@ -32,7 +35,10 @@ pub async fn payment_succeeded(event: Event<PaymentSucceeded>) {
 pub async fn payment_failed(event: Event<PaymentFailed>) {
     let notice = async {
         let (transaction, user) = transaction(event.transaction_id).await?;
-        let message = format!("Your payment {} didn't go through. Nothing was taken.", transaction.reference);
+        let message = format!(
+            "Your payment {} didn't go through. Nothing was taken.",
+            transaction.reference
+        );
 
         notifications::notify(&user, NotificationTopic::PaymentFailed, message, Some(STATEMENT)).await
     };
@@ -84,7 +90,13 @@ pub async fn subscription_started(event: Event<SubscriptionStarted>) {
             _ => format!("Your {} subscription is active.", plan.name),
         };
 
-        notifications::notify(&user, NotificationTopic::SubscriptionStarted, message, Some(SUBSCRIPTION)).await
+        notifications::notify(
+            &user,
+            NotificationTopic::SubscriptionStarted,
+            message,
+            Some(SUBSCRIPTION),
+        )
+        .await
     };
 
     report(notice.await);
@@ -98,7 +110,10 @@ pub async fn subscription_payment_failed(event: Event<SubscriptionPaymentFailed>
             .vendor
             .map(|vendor| format!(" {} will try again, so check your card is still valid.", vendor.label()))
             .unwrap_or_default();
-        let message = format!("We couldn't take the payment for your {} subscription.{retry}", plan.name);
+        let message = format!(
+            "We couldn't take the payment for your {} subscription.{retry}",
+            plan.name
+        );
 
         notifications::notify(
             &user,

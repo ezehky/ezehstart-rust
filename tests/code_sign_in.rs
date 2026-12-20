@@ -9,13 +9,21 @@ use serde_json::json;
 
 async fn passwordless() -> laravel::Result<User> {
     let mut user = User::factory().create().await?;
-    update!(user { password: None::<PasswordHash> }).await?;
+    update!(user {
+        password: None::<PasswordHash>
+    })
+    .await?;
 
     Ok(user)
 }
 
 fn mailed_code(mail: &mail::MailFake) -> String {
-    mail.sent::<SignInCode>().last().expect("a code was mailed").mailable().code.clone()
+    mail.sent::<SignInCode>()
+        .last()
+        .expect("a code was mailed")
+        .mailable()
+        .code
+        .clone()
 }
 
 #[laravel::test]
@@ -78,7 +86,9 @@ async fn an_unknown_address_gives_its_details_and_gets_an_account_without_a_pass
         .assert_redirect_to("/dashboard")
         .assert_authenticated();
 
-    let user = User::first_where(User::email.eq("new@example.test")).await?.expect("account created");
+    let user = User::first_where(User::email.eq("new@example.test"))
+        .await?
+        .expect("account created");
     assert_eq!(user.name, "Grace Hopper");
     assert!(!user.has_password());
     assert!(user.has_verified_email());
@@ -93,7 +103,10 @@ async fn the_switch_closes_the_routes(app: Application) -> laravel::Result<()> {
     config.save().await?;
 
     app.get("/login/code").await.assert_not_found();
-    app.post("/login/code").form([("email", "a@example.test")]).await.assert_not_found();
+    app.post("/login/code")
+        .form([("email", "a@example.test")])
+        .await
+        .assert_not_found();
 
     Ok(())
 }
@@ -118,7 +131,11 @@ async fn an_account_without_a_password_sets_one_with_an_emailed_code(app: Applic
 
     app.put("/app/security/password")
         .acting_as(&member)
-        .form([("email_code", "123456"), ("password", "secret-pass-42"), ("password_confirmation", "secret-pass-42")])
+        .form([
+            ("email_code", "123456"),
+            ("password", "secret-pass-42"),
+            ("password_confirmation", "secret-pass-42"),
+        ])
         .await
         .assert_invalid(&["email_code"]);
 
@@ -127,11 +144,21 @@ async fn an_account_without_a_password_sets_one_with_an_emailed_code(app: Applic
         .form([("purpose", "set-password")])
         .await
         .assert_redirect();
-    let code = mail.sent::<ConfirmationCode>().last().expect("mailed").mailable().code.clone();
+    let code = mail
+        .sent::<ConfirmationCode>()
+        .last()
+        .expect("mailed")
+        .mailable()
+        .code
+        .clone();
 
     app.put("/app/security/password")
         .acting_as(&member)
-        .form([("email_code", code.as_str()), ("password", "secret-pass-42"), ("password_confirmation", "secret-pass-42")])
+        .form([
+            ("email_code", code.as_str()),
+            ("password", "secret-pass-42"),
+            ("password_confirmation", "secret-pass-42"),
+        ])
         .await
         .assert_redirect();
 
@@ -160,7 +187,13 @@ async fn a_code_asked_for_one_change_cannot_be_spent_on_another(app: Application
         .form([("confirmation", "DELETE"), ("email_code", code.as_str())])
         .await
         .assert_redirect();
-    assert!(User::find(member.id).await?.expect("kept").deletion_scheduled_at.is_some());
+    assert!(
+        User::find(member.id)
+            .await?
+            .expect("kept")
+            .deletion_scheduled_at
+            .is_some()
+    );
 
     Ok(())
 }
@@ -193,7 +226,8 @@ async fn the_only_way_in_cannot_be_disconnected(app: Application) -> laravel::Re
         .await
         .assert_redirect();
 
-    app.assert_database_has("user_connected_accounts", json!({ "user_id": member.id })).await;
+    app.assert_database_has("user_connected_accounts", json!({ "user_id": member.id }))
+        .await;
 
     Ok(())
 }

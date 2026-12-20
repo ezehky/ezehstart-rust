@@ -21,8 +21,8 @@ use crate::actions::{email_content, email_templates, image_library, mail_deliver
 use crate::mail::CampaignMail;
 use crate::models::{
     ActivityAction, ActivityLog, CampaignAudience, CampaignStatus, EmailCampaign, EmailCampaignRecipient, EmailContent,
-    EmailDesign, EmailSection, NewsletterSubscriber, NotificationType, RecipientStatus, Recurrence, SiteConfig, User, UserStatus,
-    UserType,
+    EmailDesign, EmailSection, NewsletterSubscriber, NotificationType, RecipientStatus, Recurrence, SiteConfig, User,
+    UserStatus, UserType,
 };
 
 pub const CHUNK: u64 = 200;

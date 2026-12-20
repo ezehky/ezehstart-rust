@@ -62,7 +62,9 @@ async fn a_new_identity_creates_a_verified_member(app: Application) -> laravel::
         .assert_redirect_to("/dashboard")
         .assert_authenticated();
 
-    let user = User::first_where(User::email.eq("ada@example.test")).await?.expect("account created");
+    let user = User::first_where(User::email.eq("ada@example.test"))
+        .await?
+        .expect("account created");
     assert!(user.has_verified_email());
     app.assert_database_has(
         "user_connected_accounts",
@@ -97,9 +99,7 @@ async fn a_known_identity_signs_in_to_its_account(app: Application) -> laravel::
     // The address on the provider's side changed since; the id is what matches...
     let _social = google("google-1", "someone-else@example.test", true);
 
-    app.get(CALLBACK)
-        .await
-        .assert_authenticated_as(&member);
+    app.get(CALLBACK).await.assert_authenticated_as(&member);
 
     Ok(())
 }
@@ -110,12 +110,10 @@ async fn an_address_the_provider_does_not_vouch_for_links_nothing(app: Applicati
     let member = User::factory().create().await?;
     let _social = google("google-9", &member.email, false);
 
-    app.get(CALLBACK)
-        .await
-        .assert_redirect_to("/login")
-        .assert_guest();
+    app.get(CALLBACK).await.assert_redirect_to("/login").assert_guest();
 
-    app.assert_database_missing("user_connected_accounts", json!({ "user_id": member.id })).await;
+    app.assert_database_missing("user_connected_accounts", json!({ "user_id": member.id }))
+        .await;
 
     Ok(())
 }
@@ -126,9 +124,7 @@ async fn a_verified_address_links_the_existing_member(app: Application) -> larav
     let member = User::factory().create().await?;
     let _social = google("google-9", &member.email, true);
 
-    app.get(CALLBACK)
-        .await
-        .assert_authenticated_as(&member);
+    app.get(CALLBACK).await.assert_authenticated_as(&member);
 
     app.assert_database_has(
         "user_connected_accounts",
@@ -145,12 +141,10 @@ async fn administrators_are_refused(app: Application) -> laravel::Result<()> {
     let admin = User::factory().admin().create().await?;
     let _social = google("google-9", &admin.email, true);
 
-    app.get(CALLBACK)
-        .await
-        .assert_redirect_to("/login")
-        .assert_guest();
+    app.get(CALLBACK).await.assert_redirect_to("/login").assert_guest();
 
-    app.assert_database_missing("user_connected_accounts", json!({ "user_id": admin.id })).await;
+    app.assert_database_missing("user_connected_accounts", json!({ "user_id": admin.id }))
+        .await;
 
     Ok(())
 }
@@ -163,12 +157,10 @@ async fn closed_registration_creates_nobody(app: Application) -> laravel::Result
     config.save().await?;
     let _social = google("google-1", "ada@example.test", true);
 
-    app.get(CALLBACK)
-        .await
-        .assert_redirect_to("/login")
-        .assert_guest();
+    app.get(CALLBACK).await.assert_redirect_to("/login").assert_guest();
 
-    app.assert_database_missing("users", json!({ "email": "ada@example.test" })).await;
+    app.assert_database_missing("users", json!({ "email": "ada@example.test" }))
+        .await;
 
     Ok(())
 }
@@ -193,7 +185,8 @@ async fn a_member_connects_and_disconnects_a_provider(app: Application) -> larav
         .acting_as(&member)
         .await
         .assert_redirect();
-    app.assert_database_missing("user_connected_accounts", json!({ "user_id": member.id })).await;
+    app.assert_database_missing("user_connected_accounts", json!({ "user_id": member.id }))
+        .await;
 
     Ok(())
 }
@@ -216,8 +209,10 @@ async fn an_identity_on_another_account_is_not_moved(app: Application) -> larave
         .await
         .assert_redirect_to("/app/security");
 
-    app.assert_database_missing("user_connected_accounts", json!({ "user_id": member.id })).await;
-    app.assert_database_has("user_connected_accounts", json!({ "user_id": owner.id })).await;
+    app.assert_database_missing("user_connected_accounts", json!({ "user_id": member.id }))
+        .await;
+    app.assert_database_has("user_connected_accounts", json!({ "user_id": owner.id }))
+        .await;
 
     Ok(())
 }

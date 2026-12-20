@@ -107,9 +107,8 @@ pub async fn accepts(user_id: u64, notification_type: &NotificationType) -> lara
 
 /// The live, active members a type currently reaches, for a campaign audience.
 pub fn subscribers(notification_type: &NotificationType) -> Builder<User> {
-    let members = User::query().filter(
-        User::user_type.eq(UserType::User) & User::is_live() & User::status.eq(UserStatus::Active),
-    );
+    let members = User::query()
+        .filter(User::user_type.eq(UserType::User) & User::is_live() & User::status.eq(UserStatus::Active));
     let chose = |enabled: bool| {
         User::notification_preferences.exists_where(
             NotificationPreference::notification_type_id.eq(notification_type.id)
@@ -162,7 +161,10 @@ pub async fn mark_read(user: &User, mut notification: Notification) -> laravel::
         return Ok(None);
     }
     if notification.read_at.is_none() {
-        update!(notification { read_at: laravel::now() }).await?;
+        update!(notification {
+            read_at: laravel::now()
+        })
+        .await?;
     }
 
     Ok(Some(notification))

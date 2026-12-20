@@ -46,7 +46,13 @@ async fn a_confirmed_payment_reaches_the_bell_unless_billing_is_switched_off(_ap
     .await?;
 
     for user in [&member, &quiet] {
-        let payment = ledger::record(&NewTransaction::credit(user.id, TransactionGroup::Deposit, 250_000, "Card")).await?;
+        let payment = ledger::record(&NewTransaction::credit(
+            user.id,
+            TransactionGroup::Deposit,
+            250_000,
+            "Card",
+        ))
+        .await?;
         PaymentSucceeded {
             transaction_id: payment.id,
         }
@@ -88,7 +94,13 @@ async fn a_review_goes_only_to_admins_who_reach_the_transactions(_app: Applicati
     let finance = admin_with(&[("finance.transactions", GateAccess::View)]).await?;
     let editor = admin_with(&[("content.blogs", GateAccess::Full)]).await?;
     let member = User::factory().create().await?;
-    let payment = ledger::record(&NewTransaction::credit(member.id, TransactionGroup::Deposit, 1_000, "Card")).await?;
+    let payment = ledger::record(&NewTransaction::credit(
+        member.id,
+        TransactionGroup::Deposit,
+        1_000,
+        "Card",
+    ))
+    .await?;
 
     PaymentNeedsReview {
         transaction_id: payment.id,
@@ -133,8 +145,7 @@ async fn changing_the_password_leaves_a_security_alert(app: Application) -> lara
 async fn the_bell_counts_unread_and_lists_entries_only_when_opened(app: Application) -> laravel::Result<()> {
     let member = User::factory().create().await?;
     Notification::factory().owned_by(&member).create().await?;
-    Notification::factory().read().owned_by(&member).create()
-        .await?;
+    Notification::factory().read().owned_by(&member).create().await?;
     Notification::factory().create().await?;
 
     let page = app.get("/app").acting_as(&member).await.assert_inertia();
@@ -197,7 +208,10 @@ async fn all_entries_are_marked_read_or_cleared_together(app: Application) -> la
     app.put("/app/notifications").acting_as(&member).await.assert_redirect();
     assert_eq!(notifications::unread_count(&member).await?, 0);
 
-    app.delete("/app/notifications").acting_as(&member).await.assert_redirect();
+    app.delete("/app/notifications")
+        .acting_as(&member)
+        .await
+        .assert_redirect();
     assert!(entries_for(&member).await?.is_empty());
     assert!(other.fresh().await?.is_some());
 
@@ -227,7 +241,9 @@ async fn a_member_sets_their_switches_and_an_opt_in_type_starts_off(app: Applica
         .assert_inertia()
         .component("account/Notifications")
         .has_count("types", 2)
-        .first("types", |row| row.equals("id", billing.id).equals("enabled", true).etc());
+        .first("types", |row| {
+            row.equals("id", billing.id).equals("enabled", true).etc()
+        });
 
     app.put("/app/notification-preferences")
         .acting_as(&member)

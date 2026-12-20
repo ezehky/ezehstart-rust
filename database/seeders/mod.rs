@@ -5,7 +5,8 @@ use laravel::model::create;
 
 use crate::actions::{blog, currencies};
 use crate::models::{
-    Country, Currency, GateAccess, GateMap, NotificationKind, NotificationType, RATE_SCALE, Role, User, UserType, full_gates,
+    Country, Currency, GateAccess, GateMap, NotificationKind, NotificationType, RATE_SCALE, Role, User, UserType,
+    full_gates,
 };
 
 /// The roles and the first administrator. Matches on natural keys, so running it again
@@ -151,7 +152,15 @@ pub async fn countries() -> laravel::Result<()> {
             .upsert(
                 rows,
                 ["iso2"],
-                ["name", "iso3", "phone_code", "currency", "currency_symbol", "flag", "updated_at"],
+                [
+                    "name",
+                    "iso3",
+                    "phone_code",
+                    "currency",
+                    "currency_symbol",
+                    "flag",
+                    "updated_at",
+                ],
             )
             .await?;
     }

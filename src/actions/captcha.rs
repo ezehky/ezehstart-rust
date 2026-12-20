@@ -87,7 +87,11 @@ async fn verify(token: Option<&str>, request: &Request) -> bool {
 
     let response = client::post(VERIFY_URL)
         .timeout(10.seconds())
-        .form([("secret", secret.as_str()), ("response", token), ("remoteip", ip.as_str())])
+        .form([
+            ("secret", secret.as_str()),
+            ("response", token),
+            ("remoteip", ip.as_str()),
+        ])
         .await;
 
     match response.and_then(|response| response.json::<Verdict>()) {

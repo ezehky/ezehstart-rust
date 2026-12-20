@@ -44,7 +44,10 @@ pub async fn store(auth: Auth<User>, session: Session, request: Request) -> lara
         invalid!(code => message);
     }
     if !user.has_verified_email() {
-        update!(user { email_verified_at: Some(laravel::now()) }).await?;
+        update!(user {
+            email_verified_at: Some(laravel::now())
+        })
+        .await?;
     }
 
     // An emailed code is one factor; without this it would be the way round two-factor...

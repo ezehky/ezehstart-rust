@@ -371,7 +371,9 @@ async fn a_passkey_alone_opens_an_account_that_then_signs_in_with_it(app: Applic
         .assert_redirect_to("/email/verify")
         .assert_authenticated();
 
-    let user = User::first_where(User::email.eq("ada@example.test")).await?.expect("account created");
+    let user = User::first_where(User::email.eq("ada@example.test"))
+        .await?
+        .expect("account created");
     assert!(!user.has_password());
     assert_eq!(Passkey::query().first_or_fail().await?.user_id, user.id);
 

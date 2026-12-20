@@ -6,11 +6,7 @@ use crate::models::{SiteConfig, SocialProvider, User};
 
 /// Send the browser to the provider. Signed in, this is a member connecting it from the
 /// security page; signed out, it is a sign-in or a sign-up.
-pub async fn show(
-    Params(provider): Params<String>,
-    auth: Auth<User>,
-    session: Session,
-) -> laravel::Result<Redirect> {
+pub async fn show(Params(provider): Params<String>, auth: Auth<User>, session: Session) -> laravel::Result<Redirect> {
     let provider = enabled(&provider).await?;
 
     if let Some(user) = auth.user().await? {

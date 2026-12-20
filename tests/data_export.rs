@@ -6,14 +6,21 @@ use serde_json::{Value, json};
 #[laravel::test]
 async fn a_member_downloads_their_data_without_the_secrets(app: Application) -> laravel::Result<()> {
     let member = User::factory().create().await?;
-    ledger::record(&NewTransaction::credit(member.id, TransactionGroup::Deposit, 12_345, "Card")).await?;
+    ledger::record(&NewTransaction::credit(
+        member.id,
+        TransactionGroup::Deposit,
+        12_345,
+        "Card",
+    ))
+    .await?;
     Notification::factory().owned_by(&member).create().await?;
-    ActivityLog::entry(ActivityAction::Login, "Signed in.").by(&member).save().await?;
+    ActivityLog::entry(ActivityAction::Login, "Signed in.")
+        .by(&member)
+        .save()
+        .await?;
 
     let response = app.get("/app/data-export/file").acting_as(&member).await;
-    response
-        .assert_ok()
-        .assert_header_contains("cache-control", "no-store");
+    response.assert_ok().assert_header_contains("cache-control", "no-store");
 
     let document: Value = serde_json::from_str(&response.text())?;
     assert_eq!(document["account"]["email"], json!(member.email));
@@ -23,7 +30,13 @@ async fn a_member_downloads_their_data_without_the_secrets(app: Application) -> 
     assert_eq!(document["security"]["two_factor_enabled"], json!(false));
 
     let text = response.text();
-    for secret in ["password\"", "remember_token", "recovery_codes", "credential_id", "\"gates\""] {
+    for secret in [
+        "password\"",
+        "remember_token",
+        "recovery_codes",
+        "credential_id",
+        "\"gates\"",
+    ] {
         assert!(!text.contains(secret), "the export carries {secret}");
     }
 
@@ -59,7 +72,10 @@ async fn the_switch_closes_both_routes(app: Application) -> laravel::Result<()> 
     config.save().await?;
 
     app.get("/app/data-export").acting_as(&member).await.assert_not_found();
-    app.get("/app/data-export/file").acting_as(&member).await.assert_not_found();
+    app.get("/app/data-export/file")
+        .acting_as(&member)
+        .await
+        .assert_not_found();
 
     Ok(())
 }

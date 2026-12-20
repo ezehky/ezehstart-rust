@@ -5,8 +5,8 @@ use laravel::validation::invalid;
 
 use crate::actions::{captcha, social_accounts};
 use crate::models::{
-    Accounts, ActivityAction, ActivityLog, EmailSettings, General, Newsletter, Security, Site, SiteConfig, SocialProvider,
-    Uploads, User,
+    Accounts, ActivityAction, ActivityLog, EmailSettings, General, Newsletter, Security, Site, SiteConfig,
+    SocialProvider, Uploads, User,
 };
 
 #[laravel::input]

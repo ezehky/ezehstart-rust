@@ -150,7 +150,11 @@ async fn notification_feed(user: Option<User>, gates: GateMap) -> laravel::Resul
     let Some(user) = user else {
         return Ok(None);
     };
-    let entries: Vec<_> = notifications::recent(&user).await?.iter().map(Notification::entry).collect();
+    let entries: Vec<_> = notifications::recent(&user)
+        .await?
+        .iter()
+        .map(Notification::entry)
+        .collect();
     let waiting = match user.is_admin() {
         true => admin_queue::pending_for(&gates).await?,
         false => Vec::new(),

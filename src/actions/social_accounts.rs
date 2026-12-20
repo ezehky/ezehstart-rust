@@ -253,10 +253,7 @@ pub async fn link(
 /// Why this provider can't be detached, if it can't: it is the only way in to an account with
 /// no password and no passkey.
 pub async fn unlink_refusal(user: &User) -> laravel::Result<Option<String>> {
-    if user.has_password()
-        || user.passkeys().exists().await?
-        || user.connected_accounts().count().await? > 1
-    {
+    if user.has_password() || user.passkeys().exists().await? || user.connected_accounts().count().await? > 1 {
         return Ok(None);
     }
 
@@ -284,7 +281,11 @@ pub async fn unlink(user: &User, provider: SocialProvider, request: &Request) ->
     .from(request)
     .save()
     .await?;
-    notifications::security_alert(user, &format!("{} was disconnected from your account.", provider.label())).await;
+    notifications::security_alert(
+        user,
+        &format!("{} was disconnected from your account.", provider.label()),
+    )
+    .await;
 
     Ok(true)
 }
