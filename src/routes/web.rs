@@ -11,6 +11,8 @@ pub fn routes(route: &mut Router) {
     route.get("/robots.txt", site::robots::show);
     route.get("/sitemap.xml", site::sitemap::show);
     route.get("/blog", site::blog::index);
+    route.get("/contact", site::contact::show);
+    route.post("/contact", site::enquiries::store);
     // Ahead of the post route, or "feed" would be looked up as a slug...
     route.get("/blog/feed", site::blog::feed);
     route.get("/blog/{post:slug}", site::blog::show);
@@ -164,10 +166,7 @@ fn account_routes(route: &mut Router) {
         route.put("/currency", account::currency::update);
         route.put("/notifications", account::notifications::update);
         route.delete("/notifications", account::notifications::destroy);
-        route.post(
-            "/notifications/{notification}/read",
-            account::notification_reads::store,
-        );
+        route.post("/notifications/{notification}/read", account::notification_reads::store);
     });
 }
 
@@ -289,6 +288,25 @@ fn admin_routes(route: &mut Router) {
     route
         .delete("/faqs/{faq}", admin::faqs::destroy)
         .middleware(gate("static.faqs", Full));
+
+    route
+        .get("/enquiries", admin::enquiries::index)
+        .middleware(gate("website.enquiries", View));
+    route
+        .get("/enquiries/export", admin::enquiries::export)
+        .middleware(gate("website.enquiries", View));
+    route
+        .get("/enquiries/{enquiry}", admin::enquiries::show)
+        .middleware(gate("website.enquiries", View));
+    route
+        .get("/enquiries/{enquiry}/cv", admin::enquiry_cvs::show)
+        .middleware(gate("website.enquiries", View));
+    route
+        .put("/enquiries/{enquiry}", admin::enquiries::update)
+        .middleware(gate("website.enquiries", Modify));
+    route
+        .delete("/enquiries/{enquiry}", admin::enquiries::destroy)
+        .middleware(gate("website.enquiries", Full));
 
     route
         .get("/images", library::images::index)

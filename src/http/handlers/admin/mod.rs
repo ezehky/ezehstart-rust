@@ -23,6 +23,8 @@ pub mod email_previews;
 pub mod email_sections;
 pub mod email_senders;
 pub mod email_templates;
+pub mod enquiries;
+pub mod enquiry_cvs;
 pub mod faq_order;
 pub mod faqs;
 pub mod file_storage;

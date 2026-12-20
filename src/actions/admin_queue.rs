@@ -6,7 +6,8 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use crate::models::{
-    GateAccess, GateMap, PaymentWebhook, Role, Transaction, TransactionStatus, User, UserType, WebhookStatus,
+    Enquiry, EnquiryStatus, GateAccess, GateMap, PaymentWebhook, Role, Transaction, TransactionStatus, User, UserType,
+    WebhookStatus,
 };
 
 /// One queue and how long its oldest record has waited.
@@ -93,6 +94,23 @@ pub async fn pending_for(gates: &GateMap) -> laravel::Result<Vec<Pending>> {
                     .oldest(PaymentWebhook::created_at)
                     .value(PaymentWebhook::created_at)
                     .await?,
+            });
+        }
+    }
+
+    if reaches("website.enquiries") {
+        let query = Enquiry::query().filter(Enquiry::status.eq(EnquiryStatus::New));
+        let count = query.clone().count().await?;
+        if count > 0 {
+            items.push(Pending {
+                key: "new-enquiries",
+                label: "Enquiries to answer",
+                message: format!(
+                    "{} from the contact form nobody has picked up.",
+                    plural(count, "enquiry", "enquiries")
+                ),
+                href: "/app-splash/enquiries?status=new",
+                since: query.oldest(Enquiry::created_at).value(Enquiry::created_at).await?,
             });
         }
     }

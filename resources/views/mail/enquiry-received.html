@@ -1,0 +1,20 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>New {{ kind }} enquiry</h1>
+    <p>Someone wrote in through the contact form on {{ app_name }}. Replying to this email answers them.</p>
+
+    {% call mail.panel() %}
+        <p><strong>Name:</strong> {{ name }}</p>
+        <p><strong>Email:</strong> {{ email }}</p>
+        {% if company %}<p><strong>Company:</strong> {{ company }}</p>{% endif %}
+        {% if role %}<p><strong>Role:</strong> {{ role }}</p>{% endif %}
+        {% if cv_url %}<p><strong>CV link:</strong> {{ cv_url }}</p>{% endif %}
+        {% if has_cv_file %}<p><strong>CV:</strong> attached file, on the enquiry's page</p>{% endif %}
+    {% endcall %}
+
+    <p style="white-space: pre-line;">{{ description }}</p>
+
+    {{ mail.button("Open the enquiry", url) }}
+{% endblock %}

@@ -1,4 +1,6 @@
 pub mod blog;
+pub mod contact;
+pub mod enquiries;
 pub mod home;
 pub mod legal;
 pub mod newsletter_subscriptions;

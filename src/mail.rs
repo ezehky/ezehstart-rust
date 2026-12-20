@@ -149,3 +149,20 @@ pub struct ConfirmationCode {
     pub minutes: i64,
     pub purpose: String,
 }
+
+/// The contact form's notice to the site's own address. Replying answers the sender.
+#[derive(Mailable)]
+#[mail(subject = "New {kind} enquiry from {name}")]
+pub struct EnquiryReceived {
+    pub app_name: String,
+    pub name: String,
+    #[mail(reply_to)]
+    pub email: String,
+    pub kind: String,
+    pub company: Option<String>,
+    pub role: Option<String>,
+    pub cv_url: Option<String>,
+    pub has_cv_file: bool,
+    pub description: String,
+    pub url: String,
+}

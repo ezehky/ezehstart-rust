@@ -56,6 +56,8 @@ pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("users.newsletter", "Newsletter"),
     ("static.policies", "Policies"),
     ("static.faqs", "FAQs"),
+    ("website.enquiries", "Enquiries"),
+    ("website.careers", "Careers"),
     ("content.image-library", "Image library"),
     ("content.video-library", "Video library"),
     ("content.blogs", "Blog posts"),

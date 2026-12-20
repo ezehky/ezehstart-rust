@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
+    BriefcaseBusiness,
     Archive,
     Bell,
     BellRing,
@@ -40,6 +41,7 @@ import {
     Users,
     Video,
     type LucideIcon,
+    Inbox,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
@@ -85,6 +87,8 @@ const adminNavigation: NavItem[] = [
     { title: 'Deleted accounts', href: '/app-splash/deleted-accounts', icon: Archive, gate: 'users.deleted' },
     { title: 'Policies', href: '/app-splash/policies', icon: FileText, gate: 'static.policies' },
     { title: 'FAQs', href: '/app-splash/faqs', icon: HelpCircle, gate: 'static.faqs' },
+    { title: 'Enquiries', href: '/app-splash/enquiries', icon: Inbox, gate: 'website.enquiries' },
+    { title: 'Careers', href: '/app-splash/careers', icon: BriefcaseBusiness, gate: 'website.careers' },
     { title: 'Blog posts', href: '/app-splash/posts', icon: Newspaper, gate: 'content.blogs' },
     { title: 'Categories', href: '/app-splash/categories', icon: FolderTree, gate: 'content.categories' },
     { title: 'Tags', href: '/app-splash/tags', icon: Tags, gate: 'content.tags' },
