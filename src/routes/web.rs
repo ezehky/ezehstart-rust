@@ -36,6 +36,12 @@ pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::session::create);
         route.post("/login", auth::session::store);
+        route.get("/login/code", auth::code_sign_in::create);
+        route.post("/login/code", auth::code_sign_in::store);
+        route.put("/login/code", auth::code_sign_in::update);
+        route.delete("/login/code", auth::code_sign_in::destroy);
+        route.post("/login/code/resend", auth::code_sign_in_codes::store);
+        route.post("/login/code/verify", auth::code_sign_in_verifications::store);
         route.get("/register", auth::registration::create);
         route.post("/register", auth::registration::store);
         route.get("/forgot-password", auth::password_reset::create);
@@ -144,6 +150,7 @@ fn account_routes(route: &mut Router) {
         route.put("/profile", account::profile::update);
         route.get("/security", account::password::edit);
         route.put("/security/password", account::password::update);
+        route.post("/security/confirmation-codes", account::confirmation_codes::store);
         route.delete("/security/other-sessions", account::other_sessions::destroy);
         route.post("/security/two-factor", account::two_factor::store);
         route.put("/security/two-factor", account::two_factor::update);

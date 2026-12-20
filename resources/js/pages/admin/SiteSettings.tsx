@@ -21,6 +21,7 @@ interface SiteConfig {
         two_factor: boolean;
         passkeys: boolean;
         captcha: boolean;
+        email_code_sign_in: boolean;
         social_sign_in: boolean;
         social_providers_off: string[];
     };
@@ -193,6 +194,12 @@ export default function SiteSettings({
                                             ' TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are not set, so it stays off until they are.'}
                                     </p>
                                 </div>
+                                <Switch
+                                    name="email_code_sign_in"
+                                    label="Offer signing in or signing up with an emailed code instead of a password"
+                                    defaultChecked={config.security.email_code_sign_in}
+                                    disabled={readOnly}
+                                />
                                 <div className="grid gap-2">
                                     <Switch
                                         name="social_sign_in"

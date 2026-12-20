@@ -2,6 +2,7 @@ use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
+use crate::actions::reauthentication::{self, Purpose};
 use crate::actions::two_factor;
 use crate::models::{SiteConfig, User};
 
@@ -15,8 +16,9 @@ pub struct ConfirmTwoFactor {
 #[laravel::input]
 #[validate(authenticated)]
 pub struct DisableTwoFactor {
-    #[validate(required, current_password)]
-    password: Password,
+    password: Option<Password>,
+    #[validate(digits(6))]
+    email_code: Option<String>,
 }
 
 /// Start enrolment: a fresh secret the Security page shows as a QR code until it's confirmed.
@@ -59,7 +61,15 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, request: Request)
         return Ok(Redirect::back());
     }
 
-    request.validate::<DisableTwoFactor>().await?;
+    let form = request.validate::<DisableTwoFactor>().await?;
+    reauthentication::confirm(
+        &user,
+        form.password.as_ref(),
+        form.email_code.as_deref(),
+        Purpose::DisableTwoFactor,
+        "password",
+    )
+    .await?;
     two_factor::disable(&user, &request).await?;
 
     Ok(Redirect::back().with("status", "Two-factor authentication has been turned off."))

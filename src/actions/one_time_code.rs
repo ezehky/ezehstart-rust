@@ -32,6 +32,23 @@ impl OneTimeCode {
         }
     }
 
+    /// Keyed by address, because a new account's code is issued before the account exists.
+    pub fn sign_in(email: &str) -> Self {
+        Self {
+            scope: format!("sign-in:{}", email.trim().to_lowercase()),
+            lifetime_minutes: 10,
+        }
+    }
+
+    /// Stands in for the password on an account without one, separately for each purpose so a
+    /// code asked for one change can't be spent on another.
+    pub fn confirmation(user: &User, purpose: &str) -> Self {
+        Self {
+            scope: format!("confirmation:{purpose}:{}", user.id),
+            lifetime_minutes: 10,
+        }
+    }
+
     pub fn lifetime_minutes(&self) -> i64 {
         self.lifetime_minutes
     }

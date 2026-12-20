@@ -23,6 +23,15 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
             "cta": "Verify",
         }));
     }
+    if !user.has_password() {
+        next_steps.push(json!({
+            "key": "set-password",
+            "label": "Set a password",
+            "description": "You sign in without one now. A password gives you another way in, and lets you sign out other devices.",
+            "href": "/app/security",
+            "cta": "Set password",
+        }));
+    }
     if completion < 100 {
         next_steps.push(json!({
             "key": "complete-profile",

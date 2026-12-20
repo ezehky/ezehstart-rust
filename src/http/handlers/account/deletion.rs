@@ -3,13 +3,15 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::actions::account_deletion;
+use crate::actions::reauthentication::{self, Purpose};
 use crate::models::{SiteConfig, User};
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct ConfirmDeletion {
-    #[validate(required, current_password)]
-    password: Password,
+    password: Option<Password>,
+    #[validate(digits(6))]
+    email_code: Option<String>,
     #[validate(required, one_of(["DELETE"]))]
     confirmation: String,
 }
@@ -21,6 +23,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         "account/DeleteAccount",
         props! {
             pending => account_deletion::is_pending(&user),
+            hasPassword => user.has_password(),
             scheduledAt => user.deletion_scheduled_at,
             daysRemaining => account_deletion::days_remaining(&user),
             graceDays => config.accounts.deletion_days(),
@@ -30,7 +33,15 @@ pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<P
 
 pub async fn store(Authenticated(mut user): Authenticated<User>, request: Request) -> laravel::Result<Redirect> {
     ensure_enabled().await?;
-    request.validate::<ConfirmDeletion>().await?;
+    let form = request.validate::<ConfirmDeletion>().await?;
+    reauthentication::confirm(
+        &user,
+        form.password.as_ref(),
+        form.email_code.as_deref(),
+        Purpose::DeleteAccount,
+        "password",
+    )
+    .await?;
 
     laravel::abort_if(account_deletion::is_pending(&user), 409)?;
 

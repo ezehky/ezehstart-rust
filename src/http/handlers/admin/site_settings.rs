@@ -38,6 +38,8 @@ pub struct SiteSettingsForm {
     #[serde(default)]
     captcha: bool,
     #[serde(default)]
+    email_code_sign_in: bool,
+    #[serde(default)]
     social_sign_in: bool,
     /// The slugs of the providers left on.
     #[serde(default)]
@@ -138,6 +140,7 @@ pub async fn update(Authenticated(admin): Authenticated<User>, request: Request)
             two_factor: form.two_factor,
             passkeys: form.passkeys,
             captcha: form.captcha,
+            email_code_sign_in: form.email_code_sign_in,
             social_sign_in: form.social_sign_in,
             social_providers_off: SocialProvider::ALL
                 .into_iter()

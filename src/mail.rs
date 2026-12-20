@@ -129,3 +129,23 @@ impl Mailable for SystemMail {
             .text(&self.text))
     }
 }
+
+/// Signs an account in, or creates one, from the sign-in-by-email page.
+#[derive(Mailable)]
+#[mail(subject = "Your sign-in code")]
+pub struct SignInCode {
+    pub name: String,
+    pub code: String,
+    pub minutes: i64,
+    pub new_account: bool,
+}
+
+/// Stands in for the password on an account that has none, before something that changes it.
+#[derive(Mailable)]
+#[mail(subject = "Your confirmation code")]
+pub struct ConfirmationCode {
+    pub name: String,
+    pub code: String,
+    pub minutes: i64,
+    pub purpose: String,
+}

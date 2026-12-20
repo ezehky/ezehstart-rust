@@ -78,8 +78,10 @@ pub struct User {
     pub name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
+    /// `None` for an account that signs in by email code, passkey or provider until its holder
+    /// sets one.
     #[serde(skip)]
-    pub password: PasswordHash,
+    pub password: Option<PasswordHash>,
     pub phone_number: Option<String>,
     pub avatar: Option<String>,
     #[default]
@@ -141,6 +143,10 @@ impl User {
 
     pub fn is_admin(&self) -> bool {
         self.user_type == UserType::Admin
+    }
+
+    pub fn has_password(&self) -> bool {
+        self.password.is_some()
     }
 
     pub fn has_verified_email(&self) -> bool {

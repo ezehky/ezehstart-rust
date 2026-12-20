@@ -5,14 +5,16 @@ use laravel::prelude::*;
 
 use serde_json::json;
 
+use crate::actions::reauthentication::{self, Purpose};
 use crate::actions::{notifications, passwords, social_accounts, two_factor};
 use crate::models::{ActivityAction, ActivityLog, Passkey, SiteConfig, User, UserTwoFactor};
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdatePassword {
-    #[validate(required, current_password)]
-    current_password: Password,
+    current_password: Option<Password>,
+    #[validate(digits(6))]
+    email_code: Option<String>,
     #[validate(required, password, confirmed)]
     password: Password,
 }
@@ -53,28 +55,54 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
 
     Ok(inertia::render(
         "account/Security",
-        props! { twoFactor => two_factor, passkeys, connectedAccounts => connected_accounts },
+        props! {
+            hasPassword => user.has_password(),
+            twoFactor => two_factor,
+            passkeys,
+            connectedAccounts => connected_accounts,
+        },
     ))
 }
 
 /// Changing the password also signs every other session out, including any an attacker holds.
+/// An account without one sets it the same way, proving itself with an emailed code instead.
 pub async fn update(
     auth: Auth<User>,
     Authenticated(user): Authenticated<User>,
     request: Request,
 ) -> laravel::Result<Redirect> {
     let form = request.validate::<UpdatePassword>().await?;
+    reauthentication::confirm(
+        &user,
+        form.current_password.as_ref(),
+        form.email_code.as_deref(),
+        Purpose::SetPassword,
+        "current_password",
+    )
+    .await?;
 
     passwords::ensure_unused(&user, &form.password).await?;
     passwords::remember_current(&user).await?;
     auth.update_password(&form.password).await?;
 
-    ActivityLog::entry(ActivityAction::PasswordUpdate, "Changed their password.")
+    let (entry, alert, status) = match user.has_password() {
+        true => (
+            "Changed their password.",
+            "Your password was changed.",
+            "Password updated. Your other sessions have been signed out.",
+        ),
+        false => (
+            "Set a password.",
+            "A password was set on your account.",
+            "Password set. You can now sign in with it too.",
+        ),
+    };
+    ActivityLog::entry(ActivityAction::PasswordUpdate, entry)
         .by(&user)
         .from(&request)
         .save()
         .await?;
-    notifications::security_alert(&user, "Your password was changed.").await;
+    notifications::security_alert(&user, alert).await;
 
-    Ok(Redirect::back().with("status", "Password updated. Your other sessions have been signed out."))
+    Ok(Redirect::back().with("status", status))
 }

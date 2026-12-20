@@ -17,11 +17,13 @@ export default function Login({
     passkeys,
     captchaRequired,
     socialProviders,
+    codeSignIn,
 }: {
     canRegister: boolean;
     passkeys: boolean;
     captchaRequired: boolean;
     socialProviders: SocialProvider[];
+    codeSignIn: boolean;
 }) {
     return (
         <AuthLayout title="Sign in" description="Enter your email and password to continue.">
@@ -67,6 +69,12 @@ export default function Login({
                         <Button type="submit" disabled={processing} className="w-full">
                             Sign in
                         </Button>
+
+                        {codeSignIn && (
+                            <Link href="/login/code" className="text-center text-sm text-primary hover:underline">
+                                Email me a sign-in code instead
+                            </Link>
+                        )}
 
                         {passkeys && <PasskeySignIn />}
 

@@ -414,6 +414,8 @@ pub struct Security {
     /// Ask for a Cloudflare Turnstile check on registration, password reset and the newsletter
     /// form, and on sign-in once an address has failed twice. Needs the keys in `.env`.
     pub captcha: bool,
+    /// Offer signing in, or signing up, with a code mailed to the address instead of a password.
+    pub email_code_sign_in: bool,
     /// Offer sign-in with Google, GitHub or Facebook. A provider also needs its keys in `.env`.
     pub social_sign_in: bool,
     /// Providers switched off here while their keys stay in `.env`.
@@ -642,6 +644,7 @@ impl Default for Security {
             two_factor: false,
             passkeys: true,
             captcha: false,
+            email_code_sign_in: true,
             social_sign_in: false,
             social_providers_off: Vec::new(),
         }

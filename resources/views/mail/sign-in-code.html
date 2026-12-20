@@ -1,0 +1,17 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Hello {{ name }},</h1>
+    {% if new_account %}
+        <p>Use this code to confirm your address and create your account:</p>
+    {% else %}
+        <p>Use this code to sign in:</p>
+    {% endif %}
+
+    {% call mail.panel() %}
+        <strong style="font-size: 24px; letter-spacing: 6px;">{{ code }}</strong>
+    {% endcall %}
+
+    <p>It expires in {{ minutes }} minutes. If you didn't ask for it, you can ignore this email: nobody can sign in without the code.</p>
+{% endblock %}

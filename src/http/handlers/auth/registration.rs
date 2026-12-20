@@ -42,7 +42,11 @@ pub async fn create() -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "auth/Register",
-        props! { policies, socialProviders => social_accounts::buttons(&config) },
+        props! {
+            policies,
+            socialProviders => social_accounts::buttons(&config),
+            codeSignIn => config.security.email_code_sign_in,
+        },
     ))
 }
 

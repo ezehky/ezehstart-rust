@@ -1,3 +1,6 @@
+pub mod code_sign_in;
+pub mod code_sign_in_codes;
+pub mod code_sign_in_verifications;
 pub mod email_verification;
 pub mod passkey_challenges;
 pub mod passkey_session;

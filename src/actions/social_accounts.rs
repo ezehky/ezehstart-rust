@@ -162,9 +162,8 @@ pub async fn resolve(provider: SocialProvider, identity: &Identity, request: &Re
     })
 }
 
-/// A new member from a provider identity. The address arrives verified when the provider
-/// vouches for it. The password is random and unknown to anybody: the account signs in through
-/// the provider, or sets one through password reset.
+/// A new member from a provider identity, with no password. The address arrives verified when
+/// the provider vouches for it.
 pub async fn register(provider: SocialProvider, identity: &Identity, request: &Request) -> laravel::Result<User> {
     let name = identity
         .name
@@ -180,7 +179,6 @@ pub async fn register(provider: SocialProvider, identity: &Identity, request: &R
             name: &name,
             email: &email,
             email_verified_at: verified_at,
-            password: laravel::str::random(40),
         })
         .await?;
 
@@ -252,6 +250,21 @@ pub async fn link(
     Ok(Ok(()))
 }
 
+/// Why this provider can't be detached, if it can't: it is the only way in to an account with
+/// no password and no passkey.
+pub async fn unlink_refusal(user: &User) -> laravel::Result<Option<String>> {
+    if user.has_password()
+        || user.passkeys().exists().await?
+        || user.connected_accounts().count().await? > 1
+    {
+        return Ok(None);
+    }
+
+    Ok(Some(
+        "This is the only way you can sign in. Set a password first, then disconnect it.".into(),
+    ))
+}
+
 /// Detach a provider. `false` when it wasn't connected.
 pub async fn unlink(user: &User, provider: SocialProvider, request: &Request) -> laravel::Result<bool> {
     let deleted = UserConnectedAccount::query()
@@ -278,7 +291,7 @@ pub async fn unlink(user: &User, provider: SocialProvider, request: &Request) ->
 
 async fn claim_unverified(user: &User) -> laravel::Result<()> {
     update!(User::query().filter(User::id.eq(user.id)) {
-        password: laravel::str::random(40),
+        password: None::<laravel::hash::PasswordHash>,
         email_verified_at: Some(laravel::now()),
         remember_token: None::<laravel::auth::RememberToken>,
     })

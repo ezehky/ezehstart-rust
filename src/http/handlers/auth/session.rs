@@ -35,6 +35,7 @@ pub async fn create(request: Request) -> laravel::Result<Page> {
             passkeys => config.security.passkeys,
             captchaRequired => captcha::login_challenged(&request).await?,
             socialProviders => social_accounts::buttons(&config),
+            codeSignIn => config.security.email_code_sign_in,
         },
     ))
 }
@@ -63,6 +64,14 @@ pub async fn store(auth: Auth<User>, session: Session, request: Request) -> lara
 
     let Some(user) = auth.validate(&form.email, &form.password).await? else {
         captcha::record_login_failure(&request).await?;
+
+        if User::query()
+            .filter(User::email.eq(&form.email) & User::password.is_null() & User::is_live())
+            .exists()
+            .await?
+        {
+            invalid!(email => "This account has no password yet. Sign in with an email code, or reset your password to set one.");
+        }
         invalid!(email => "These credentials do not match our records.");
     };
     captcha::clear_login_failures(&request).await?;

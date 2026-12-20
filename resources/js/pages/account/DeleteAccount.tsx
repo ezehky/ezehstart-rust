@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { formatDate } from '@/components/activity-list';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ConfirmIdentity } from '@/components/confirm-identity';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -22,12 +23,13 @@ import WorkspaceLayout from '@/layouts/workspace-layout';
 
 interface Props {
     pending: boolean;
+    hasPassword: boolean;
     scheduledAt: string | null;
     daysRemaining: number;
     graceDays: number;
 }
 
-export default function DeleteAccount({ pending, scheduledAt, daysRemaining, graceDays }: Props) {
+export default function DeleteAccount({ pending, hasPassword, scheduledAt, daysRemaining, graceDays }: Props) {
     return (
         <WorkspaceLayout title="Delete account">
             <PageHeader title="Delete account" description="Remove your account and what we hold about you." />
@@ -66,7 +68,7 @@ export default function DeleteAccount({ pending, scheduledAt, daysRemaining, gra
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <ConfirmDeletion graceDays={graceDays} />
+                        <ConfirmDeletion graceDays={graceDays} hasPassword={hasPassword} />
                     </CardContent>
                 </Card>
             )}
@@ -75,7 +77,7 @@ export default function DeleteAccount({ pending, scheduledAt, daysRemaining, gra
 }
 
 /** Its own dialog rather than <ConfirmDialog>: the confirmation carries a password and a typed word. */
-function ConfirmDeletion({ graceDays }: { graceDays: number }) {
+function ConfirmDeletion({ graceDays, hasPassword }: { graceDays: number; hasPassword: boolean }) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -88,7 +90,7 @@ function ConfirmDeletion({ graceDays }: { graceDays: number }) {
                     action="/app/delete-account"
                     method="post"
                     options={{ preserveScroll: true }}
-                    resetOnError={['password']}
+                    resetOnError={['password', 'email_code']}
                     onSuccess={() => setOpen(false)}
                     className="grid gap-5"
                 >
@@ -98,7 +100,8 @@ function ConfirmDeletion({ graceDays }: { graceDays: number }) {
                                 <DialogTitle>Delete your account?</DialogTitle>
                                 <DialogDescription>
                                     Your account will be deleted in {graceDays} day{graceDays === 1 ? '' : 's'}. Type{' '}
-                                    <strong>DELETE</strong> and enter your password to confirm.
+                                    <strong>DELETE</strong> and{' '}
+                                    {hasPassword ? 'enter your password' : 'the code we email you'} to confirm.
                                 </DialogDescription>
                             </DialogHeader>
 
@@ -106,15 +109,13 @@ function ConfirmDeletion({ graceDays }: { graceDays: number }) {
                                 <Input id="confirmation" name="confirmation" autoComplete="off" required />
                             </Field>
 
-                            <Field label="Password" htmlFor="delete_password" error={errors.password}>
-                                <Input
-                                    id="delete_password"
-                                    name="password"
-                                    type="password"
-                                    autoComplete="current-password"
-                                    required
-                                />
-                            </Field>
+                            <ConfirmIdentity
+                                hasPassword={hasPassword}
+                                purpose="delete-account"
+                                prefix="/app"
+                                errors={errors}
+                                id="delete_password"
+                            />
 
                             <DialogFooter>
                                 <DialogClose asChild>

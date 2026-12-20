@@ -6,15 +6,18 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ConsentLabel } from '@/components/consent-label';
 import { type SocialProvider, SocialSignIn } from '@/components/social-sign-in';
 import AuthLayout from '@/layouts/auth-layout';
 
 export default function Register({
     policies,
     socialProviders,
+    codeSignIn,
 }: {
     policies: { title: string; href: string }[];
     socialProviders: SocialProvider[];
+    codeSignIn: boolean;
 }) {
     return (
         <AuthLayout title="Create an account" description="It takes less than a minute.">
@@ -76,6 +79,12 @@ export default function Register({
                             Create account
                         </Button>
 
+                        {codeSignIn && (
+                            <Link href="/login/code" className="text-center text-sm text-primary hover:underline">
+                                Rather not have a password? Sign up with an email code
+                            </Link>
+                        )}
+
                         <p className="text-center text-sm text-muted-foreground">
                             Already registered?{' '}
                             <Link href="/login" className="text-primary hover:underline">
@@ -86,32 +95,5 @@ export default function Register({
                 )}
             </Form>
         </AuthLayout>
-    );
-}
-
-/** Every policy is one click away from its checkbox: agreeing to terms you can't reach isn't consent. */
-function ConsentLabel({ policies }: { policies: { title: string; href: string }[] }) {
-    if (policies.length === 0) {
-        return <>I agree to the terms of service and privacy policy.</>;
-    }
-
-    return (
-        <>
-            I agree to the{' '}
-            {policies.map((policy, index) => (
-                <span key={policy.href}>
-                    <a
-                        href={policy.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline"
-                    >
-                        {policy.title}
-                    </a>
-                    {index < policies.length - 2 ? ', ' : index === policies.length - 2 ? ' and ' : ''}
-                </span>
-            ))}
-            .
-        </>
     );
 }

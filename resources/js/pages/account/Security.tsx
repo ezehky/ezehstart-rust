@@ -3,6 +3,7 @@ import { Fingerprint, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { ConfirmIdentity } from '@/components/confirm-identity';
 
 import { Field, InputError } from '@/components/field';
 import { ProviderIcon } from '@/components/social-sign-in';
@@ -44,10 +45,12 @@ interface Passkeys {
 }
 
 export default function Security({
+    hasPassword,
     twoFactor,
     passkeys,
     connectedAccounts,
 }: {
+    hasPassword: boolean;
     twoFactor: TwoFactor;
     passkeys: Passkeys;
     connectedAccounts: ConnectedAccount[] | null;
@@ -60,8 +63,12 @@ export default function Security({
 
             <Card className="max-w-2xl">
                 <CardHeader>
-                    <CardTitle>Change password</CardTitle>
-                    <CardDescription>Changing it signs you out everywhere else.</CardDescription>
+                    <CardTitle>{hasPassword ? 'Change password' : 'Set a password'}</CardTitle>
+                    <CardDescription>
+                        {hasPassword
+                            ? 'Changing it signs you out everywhere else.'
+                            : 'Your account has no password yet. Set one to sign in with it as well as the way you do now.'}
+                    </CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Form
@@ -74,19 +81,15 @@ export default function Security({
                     >
                         {({ errors, processing }) => (
                             <>
-                                <Field
-                                    label="Current password"
-                                    htmlFor="current_password"
-                                    error={errors.current_password}
-                                >
-                                    <Input
-                                        id="current_password"
-                                        name="current_password"
-                                        type="password"
-                                        autoComplete="current-password"
-                                        required
-                                    />
-                                </Field>
+                                <ConfirmIdentity
+                                    hasPassword={hasPassword}
+                                    purpose="set-password"
+                                    prefix={prefix}
+                                    errors={errors}
+                                    id="current_password"
+                                    passwordName="current_password"
+                                    passwordLabel="Current password"
+                                />
 
                                 <Field label="New password" htmlFor="password" error={errors.password}>
                                     <Input
@@ -114,7 +117,7 @@ export default function Security({
 
                                 <div>
                                     <Button type="submit" disabled={processing}>
-                                        Update password
+                                        {hasPassword ? 'Update password' : 'Set password'}
                                     </Button>
                                 </div>
                             </>
@@ -131,38 +134,42 @@ export default function Security({
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Form
-                        action={`${prefix}/security/other-sessions`}
-                        method="delete"
-                        options={{ preserveScroll: true }}
-                        resetOnSuccess
-                        resetOnError
-                        className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-end"
-                    >
-                        {({ errors, processing }) => (
-                            <>
-                                <Field
-                                    label="Confirm with your password"
-                                    htmlFor="other_sessions_password"
-                                    error={errors.password}
-                                >
-                                    <Input
-                                        id="other_sessions_password"
-                                        name="password"
-                                        type="password"
-                                        autoComplete="current-password"
-                                        required
-                                    />
-                                </Field>
-                                <Button type="submit" variant="outline" disabled={processing}>
-                                    Sign out other devices
-                                </Button>
-                            </>
-                        )}
-                    </Form>
+                    {!hasPassword ? (
+                        <p className="text-sm text-muted-foreground">Set a password first, then you can do this.</p>
+                    ) : (
+                        <Form
+                            action={`${prefix}/security/other-sessions`}
+                            method="delete"
+                            options={{ preserveScroll: true }}
+                            resetOnSuccess
+                            resetOnError
+                            className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-end"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <Field
+                                        label="Confirm with your password"
+                                        htmlFor="other_sessions_password"
+                                        error={errors.password}
+                                    >
+                                        <Input
+                                            id="other_sessions_password"
+                                            name="password"
+                                            type="password"
+                                            autoComplete="current-password"
+                                            required
+                                        />
+                                    </Field>
+                                    <Button type="submit" variant="outline" disabled={processing}>
+                                        Sign out other devices
+                                    </Button>
+                                </>
+                            )}
+                        </Form>
+                    )}
                 </CardContent>
             </Card>
-            {twoFactor.available && <TwoFactorCard twoFactor={twoFactor} prefix={prefix} />}
+            {twoFactor.available && <TwoFactorCard twoFactor={twoFactor} prefix={prefix} hasPassword={hasPassword} />}
             {(passkeys.available || passkeys.keys.length > 0) && <PasskeysCard passkeys={passkeys} prefix={prefix} />}
             {connectedAccounts && connectedAccounts.length > 0 && (
                 <ConnectedAccountsCard accounts={connectedAccounts} prefix={prefix} />
@@ -171,7 +178,15 @@ export default function Security({
     );
 }
 
-function TwoFactorCard({ twoFactor, prefix }: { twoFactor: TwoFactor; prefix: string }) {
+function TwoFactorCard({
+    twoFactor,
+    prefix,
+    hasPassword,
+}: {
+    twoFactor: TwoFactor;
+    prefix: string;
+    hasPassword: boolean;
+}) {
     const { name } = usePage<SharedProps>().props;
 
     return (
@@ -247,7 +262,7 @@ function TwoFactorCard({ twoFactor, prefix }: { twoFactor: TwoFactor; prefix: st
                             href={`${prefix}/security/recovery-codes`}
                             method="post"
                         />
-                        <DisableTwoFactor prefix={prefix} />
+                        <DisableTwoFactor prefix={prefix} hasPassword={hasPassword} />
                     </div>
                 ) : (
                     <div>
@@ -304,7 +319,7 @@ function RecoveryCodes({ codes, siteName }: { codes: string[]; siteName: string 
 }
 
 /** Its own dialog rather than <ConfirmDialog>, because turning it off asks for the password. */
-function DisableTwoFactor({ prefix }: { prefix: string }) {
+function DisableTwoFactor({ prefix, hasPassword }: { prefix: string; hasPassword: boolean }) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -329,15 +344,13 @@ function DisableTwoFactor({ prefix }: { prefix: string }) {
                                     Signing in will ask for your password only. Your recovery codes stop working.
                                 </DialogDescription>
                             </DialogHeader>
-                            <Field label="Password" htmlFor="disable_password" error={errors.password}>
-                                <Input
-                                    id="disable_password"
-                                    name="password"
-                                    type="password"
-                                    autoComplete="current-password"
-                                    required
-                                />
-                            </Field>
+                            <ConfirmIdentity
+                                hasPassword={hasPassword}
+                                purpose="disable-two-factor"
+                                prefix={prefix}
+                                errors={errors}
+                                id="disable_password"
+                            />
                             <DialogFooter>
                                 <DialogClose asChild>
                                     <Button type="button" variant="outline">
@@ -362,8 +375,8 @@ function ConnectedAccountsCard({ accounts, prefix }: { accounts: ConnectedAccoun
             <CardHeader>
                 <CardTitle>Connected accounts</CardTitle>
                 <CardDescription>
-                    Sign in with one of these instead of your password. Your email address always works for a password
-                    reset, so disconnecting one never locks you out.
+                    Sign in with one of these instead of a password. While one is your only way in, it can't be
+                    disconnected until you set a password.
                 </CardDescription>
             </CardHeader>
             <CardContent>

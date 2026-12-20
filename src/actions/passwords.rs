@@ -13,7 +13,9 @@ pub async fn ensure_unused(user: &User, password: &Password) -> laravel::Result<
         return Ok(());
     }
 
-    if hash::check(password, &user.password).await {
+    if let Some(current) = &user.password
+        && hash::check(password, current).await
+    {
         invalid!(password => "Choose a password you haven't used before.");
     }
 
@@ -37,10 +39,13 @@ pub async fn ensure_unused(user: &User, password: &Password) -> laravel::Result<
 /// Keep the hash being replaced, then prune what falls outside the configured depth.
 pub async fn remember_current(user: &User) -> laravel::Result<()> {
     let depth = SiteConfig::load().await?.security.password_history;
+    let Some(current) = &user.password else {
+        return Ok(());
+    };
 
     create!(PasswordHistory {
         user_id: user.id,
-        password: user.password.clone()
+        password: current.clone()
     })
     .await?;
 
