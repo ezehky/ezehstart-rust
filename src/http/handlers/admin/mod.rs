@@ -42,6 +42,7 @@ pub mod payments;
 pub mod policies;
 pub mod policy_publications;
 pub mod posts;
+pub mod raw_config;
 pub mod refunds;
 pub mod roles;
 pub mod site_settings;

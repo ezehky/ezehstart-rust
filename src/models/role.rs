@@ -42,6 +42,7 @@ pub type GateMap = BTreeMap<String, GateAccess>;
 pub const ADMIN_GATES: &[(&str, &str)] = &[
     ("dashboard", "Dashboard"),
     ("config.site", "Site configuration"),
+    ("config.json", "Raw configuration"),
     ("config.brand-colour", "Brand colour"),
     ("config.security", "Security"),
     ("config.file-storage", "File storage"),

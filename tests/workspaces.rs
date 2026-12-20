@@ -209,6 +209,7 @@ async fn site_settings_are_saved(app: Application) -> laravel::Result<()> {
             ("login_max_attempts", "3"),
             ("login_decay_seconds", "120"),
             ("password_history", "5"),
+            ("activity_log_retention_days", "180"),
             ("verification_strict", "1"),
             ("unverified_notice_days", "2"),
             ("unverified_delete_days", "5"),
@@ -234,6 +235,7 @@ async fn site_settings_are_saved(app: Application) -> laravel::Result<()> {
     assert_eq!(config.general.name, "Ezeh Start");
     assert!(!config.security.registration);
     assert_eq!(config.security.login_max_attempts, 3);
+    assert_eq!(config.security.activity_log_retention(), Some(180));
     assert!(config.security.social_sign_in);
     assert_eq!(
         config.security.social_providers_off,
@@ -265,6 +267,9 @@ async fn every_screen_renders_its_page(app: Application) -> laravel::Result<()> 
         ("/app-splash/activity", "admin/activity/Index"),
         ("/app-splash/deleted-accounts", "admin/deleted-accounts/Index"),
         ("/app-splash/settings", "admin/SiteSettings"),
+        ("/app-splash/settings/raw", "admin/RawConfig"),
+        ("/app-splash/enquiries", "admin/enquiries/Index"),
+        ("/app-splash/careers", "admin/Careers"),
         ("/app-splash/email-delivery", "admin/email/Delivery"),
         ("/app-splash/email-senders", "admin/email/Senders"),
         ("/app-splash/newsletter", "admin/Newsletter"),
@@ -313,6 +318,35 @@ async fn every_screen_renders_its_page(app: Application) -> laravel::Result<()> 
     ] {
         app.get(url).await.assert_inertia().component(component);
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_raw_configuration_is_read_back_into_typed_settings(app: Application) -> laravel::Result<()> {
+    let (admin, _) = super_admin().await?;
+    let mut raw = serde_json::to_value(SiteConfig::load().await?)?;
+    raw["general"]["name"] = serde_json::json!("Raw Start");
+
+    app.put("/app-splash/settings/raw")
+        .acting_as(&admin)
+        .form([("config", raw.to_string())])
+        .await
+        .assert_redirect();
+    assert_eq!(SiteConfig::load().await?.general.name, "Raw Start");
+
+    raw["security"]["login_max_attempts"] = serde_json::json!("lots");
+    app.put("/app-splash/settings/raw")
+        .acting_as(&admin)
+        .form([("config", raw.to_string())])
+        .await
+        .assert_invalid(&["config"]);
+    app.put("/app-splash/settings/raw")
+        .acting_as(&admin)
+        .form([("config", "{ not json")])
+        .await
+        .assert_invalid(&["config"]);
+    assert_eq!(SiteConfig::load().await?.security.login_max_attempts, 5);
 
     Ok(())
 }

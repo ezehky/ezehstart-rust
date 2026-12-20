@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
+    Braces,
     BriefcaseBusiness,
     Archive,
     Bell,
@@ -57,13 +58,15 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { covers, type GateMap, type SharedProps } from '@/types';
+import { covers, type GateAccess, type GateMap, type SharedProps } from '@/types';
 
 interface NavItem {
     title: string;
     href: string;
     icon: LucideIcon;
     gate?: string;
+    /** The rung needed to show the link, when it is more than view. */
+    level?: GateAccess;
 }
 
 const adminNavigation: NavItem[] = [
@@ -108,6 +111,7 @@ const adminNavigation: NavItem[] = [
     { title: 'Branding', href: '/app-splash/branding', icon: Palette, gate: 'config.site' },
     { title: 'Brand colour', href: '/app-splash/brand-colour', icon: Paintbrush, gate: 'config.brand-colour' },
     { title: 'Site settings', href: '/app-splash/settings', icon: Settings, gate: 'config.site' },
+    { title: 'Raw configuration', href: '/app-splash/settings/raw', icon: Braces, gate: 'config.json', level: 'full' },
 ];
 
 const memberNavigation: NavItem[] = [
@@ -123,7 +127,7 @@ const memberNavigation: NavItem[] = [
 
 /** The sidebar lists what this account's gates reach. Hiding is a courtesy; each route checks again. */
 function visible(items: NavItem[], gates: GateMap) {
-    return items.filter((item) => !item.gate || covers(gates[item.gate], 'view'));
+    return items.filter((item) => !item.gate || covers(gates[item.gate], item.level ?? 'view'));
 }
 
 /** Where the current account's workspace lives: `/app-splash` for admins, `/app` for members. */

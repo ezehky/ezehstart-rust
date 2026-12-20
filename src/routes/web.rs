@@ -718,4 +718,12 @@ fn admin_routes(route: &mut Router) {
     route
         .put("/settings", admin::site_settings::update)
         .middleware(gate("config.site", Modify));
+    // Full for reading too: the whole configuration at once is an installer's view, not an
+    // editor's.
+    route
+        .get("/settings/raw", admin::raw_config::edit)
+        .middleware(gate("config.json", Full));
+    route
+        .put("/settings/raw", admin::raw_config::update)
+        .middleware(gate("config.json", Full));
 }
